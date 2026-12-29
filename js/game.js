@@ -75,6 +75,10 @@
   const gravityIndicator = document.querySelector("#gravity-indicator");
   const gravityDirection = document.querySelector("#gravity-direction");
   const gravityActionCount = document.querySelector("#gravity-action-count");
+  const scoreValue = document.querySelector("#score-value");
+  const gameplayStatusReadout = document.querySelector("#gameplay-status-readout");
+  const gameplayStatus = document.querySelector("#gameplay-status");
+  const gameplayStatusDetail = document.querySelector("#gameplay-status-detail");
   const windValue = document.querySelector("#wind-value");
   const windMeter = document.querySelector("#wind-meter");
   const windPhaseHint = document.querySelector("#wind-phase-hint");
@@ -94,6 +98,7 @@
   const runResult = document.querySelector("#run-result");
   const runResultTitle = document.querySelector("#run-result-title");
   const runResultMessage = document.querySelector("#run-result-message");
+  const resultScore = document.querySelector("#result-score");
   const nextLevelButton = document.querySelector("#next-level");
   const retryRunButton = document.querySelector("#retry-run");
   const resultGarageButton = document.querySelector("#result-garage");
@@ -133,6 +138,7 @@
   const heldTrimButtons = new Set();
   let pressure = 18;
   let charge = 0;
+  let score = 0;
   let brassFlywheelSpeed = 0;
   let patinaFlywheelSpeed = 0;
   let brassFlywheelRpm = 0;
@@ -298,6 +304,8 @@
     const tutorialLessonComplete = !isTutorial || tutorialStep >= 2;
     windValue.textContent = `${Math.round(pressure)}%`;
     windMeter.style.width = `${pressure}%`;
+    const displayedScore = Math.floor(score).toLocaleString("en-US");
+    if (scoreValue.textContent !== displayedScore) scoreValue.textContent = displayedScore;
     chargeValue.textContent = `${Math.round(charge)}%`;
     chargeMeter.style.width = `${charge}%`;
     timerLabel.textContent = isTutorial ? "WORKSHOP CLOCK" : isFinale ? "FINALE CLOCK" : "TIME TO DUSK";
@@ -331,9 +339,10 @@
     windPhaseHint.classList.toggle("is-gust", hasWindCycle && windCyclePhase === "gust" && windPhaseRemaining > (isFinale ? 1.5 : 2));
     windPhaseHint.classList.toggle("is-warning", hasWindCycle && windCyclePhase === "gust" && windPhaseRemaining <= (isFinale ? 1.5 : 2));
     windPhaseHint.classList.toggle("is-lull", hasWindCycle && windCyclePhase === "lull");
-    gravityIndicator.hidden = !isTutorial && !isFinale;
     gravityDirection.textContent = `${gravityVector.name} ${gravityVector.arrow}`;
-    gravityActionCount.textContent = `${actionsSinceGravityShift} / ${ACTIONS_PER_GRAVITY_SHIFT} · NEXT 90° CW`;
+    gravityActionCount.textContent = isTutorial || isFinale
+      ? `${actionsSinceGravityShift} / ${ACTIONS_PER_GRAVITY_SHIFT} · NEXT 90° CW`
+      : "FIXED · SHIFTS OFF";
     windControl.classList.toggle("is-held", windHeld);
     windControl.classList.toggle("is-strong", pressure >= 75);
     brakeControl.classList.toggle("is-held", brakeHeld);
@@ -365,6 +374,45 @@
     alignmentStatus.textContent = safeCount === 2 ? "ALIGNMENT LOCKED" : `${safeCount} / 2 IN SAFE`;
     alignmentReadout.classList.toggle("is-aligned", safeCount === 2);
     alignmentPips.forEach((pip, index) => pip.classList.toggle("is-safe", index < safeCount));
+    let statusText;
+    let statusDetail;
+    let statusState;
+    if (!active) {
+      statusText = runResult.hidden ? "STANDBY" : runResult.classList.contains("is-victory") ? "TRIAL COMPLETE" : "TRIAL FAILED";
+      statusDetail = runResult.hidden ? "AWAITING OPERATOR INPUT" : runResult.classList.contains("is-victory") ? "CORE CHARGED SUCCESSFULLY" : "REDLINE OR TIME ENDED THE RUN";
+      statusState = runResult.hidden ? "idle" : runResult.classList.contains("is-victory") ? "result" : "warning";
+    } else if (brakeHeld) {
+      statusText = "BRAKING";
+      statusDetail = "SHAFT MOMENTUM REDUCING";
+      statusState = "warning";
+    } else if (windHeld && safeCount === 2) {
+      statusText = "CHARGING";
+      statusDetail = "BOTH WHEELS IN THE SAFE BAND";
+      statusState = "ready";
+    } else if (windHeld) {
+      statusText = "CATCHING WIND";
+      statusDetail = "ALIGN BOTH WHEELS TO CHARGE";
+      statusState = "active";
+    } else if (isTutorial && tutorialStep < 2) {
+      statusText = `LESSON ${tutorialStep + 1} / 2`;
+      statusDetail = tutorialStep === 0 ? "ACCELERATE, THEN RELEASE" : "BRAKE TO SLOW THE SHAFT";
+      statusState = "active";
+    } else if (safeCount === 2) {
+      statusText = pressure >= 30 ? "PULSE READY" : "ALIGNED";
+      statusDetail = pressure >= 30 ? "PRESS SPACE TO RELEASE ENERGY" : "BUILD WIND PRESSURE";
+      statusState = "ready";
+    } else if (safeCount === 1) {
+      statusText = "1 / 2 WHEELS SAFE";
+      statusDetail = "TRIM THE OTHER WHEEL";
+      statusState = "warning";
+    } else {
+      statusText = "ALIGN BOTH WHEELS";
+      statusDetail = "TARGET 30–60 RPM EACH";
+      statusState = "warning";
+    }
+    if (gameplayStatus.textContent !== statusText) gameplayStatus.textContent = statusText;
+    if (gameplayStatusDetail.textContent !== statusDetail) gameplayStatusDetail.textContent = statusDetail;
+    gameplayStatusReadout.dataset.state = statusState;
   }
 
   function flywheelsAligned() {
@@ -531,6 +579,7 @@
     registerPlayerAction();
     const boost = Math.min(12, 6 + pressure * 0.055);
     charge = Math.min(100, charge + boost);
+    score += Math.round(boost * 20);
     pressure = Math.max(0, pressure - 27);
     burst = 1;
     objectiveCopy.textContent = "Aether pulse received. Keep the rotor turning.";
@@ -544,6 +593,7 @@
     setBrakeHeld(false);
     clearHeldTrimInputs();
     active = false;
+    if (won) score += Math.round(Math.max(0, timeLeft) * 25);
     windControl.disabled = true;
     brakeControl.disabled = true;
     pulseControl.disabled = true;
@@ -562,9 +612,11 @@
       ? selectedLevel === "level1" ? "WORKSHOP COMPLETE" : LEVELS[selectedLevel].finale ? "FINALE COMPLETE" : "ENGINE AWAKENED"
       : failureReason === "redline" ? "REDLINE FAILURE" : "TIME EXPIRED";
     runResultMessage.textContent = objectiveCopy.textContent;
+    resultScore.textContent = Math.floor(score).toLocaleString("en-US");
     nextLevelButton.hidden = !won || selectedLevel !== "level1";
     retryRunButton.textContent = `RETRY ${LEVELS[selectedLevel].label}`;
     runResult.hidden = false;
+    updateReadouts();
     if (failureReason === "redline") {
       window.clearTimeout(toastTimeout);
       sceneToast.classList.remove("show");
@@ -583,6 +635,7 @@
     const level = LEVELS[selectedLevel];
     pressure = level.initialPressure === undefined ? 18 : level.initialPressure;
     charge = 0;
+    score = 0;
     brassFlywheelSpeed = 0;
     patinaFlywheelSpeed = 0;
     brassFlywheelRpm = 0;
@@ -1229,6 +1282,9 @@
     updateFlywheelSpeeds(delta);
     brassFlywheelAngle += delta * brassFlywheelSpeed;
     patinaFlywheelAngle += delta * patinaFlywheelSpeed;
+    const safeWheelCount = [brassFlywheelRpm, patinaFlywheelRpm]
+      .filter((rpm) => rpm >= RPM_SAFE_MIN && rpm <= RPM_SAFE_MAX).length;
+    score += delta * (safeWheelCount === 2 ? 10 : safeWheelCount === 1 ? 2 : 0);
     if (windHeld && flywheelsAligned() && (!LEVELS[selectedLevel].tutorial || tutorialStep >= 2)) {
       charge = Math.min(100, charge + delta * (1.8 + pressure * .052));
     }

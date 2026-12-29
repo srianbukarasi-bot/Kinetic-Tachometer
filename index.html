@@ -83,7 +83,7 @@
         <div class="scene-hud">
           <header class="scene-topbar">
             <div class="scene-brand"><span class="scene-brand-mark">K</span><span>AETHER<span> / KINETIC WORKS</span></span></div>
-            <div class="scene-top-status"><i></i> FIELD ENGINE No. 04 <span>·</span> <b id="scene-level">STANDARD</b></div>
+            <div class="scene-top-status"><i></i> FIELD ENGINE No. 04 <span>·</span> <b class="level-indicator" id="scene-level" aria-label="Current level" aria-live="polite">STANDARD</b></div>
             <button class="back-menu scene-menu-button" id="back-menu" type="button">← GARAGE</button>
           </header>
 
@@ -133,10 +133,14 @@
           </section>
 
           <aside class="scene-readouts" aria-label="Engine status">
+            <div class="scene-readout scene-score">
+              <div class="readout-label"><span>RUN SCORE</span><b id="score-value">0</b></div>
+              <small>SAFE RPM · CORE PULSES · TIME BONUS</small>
+            </div>
             <div class="scene-readout">
               <div class="readout-label"><span>WIND PRESSURE</span><b id="wind-value">00%</b></div>
               <div class="meter-track"><span id="wind-meter"></span></div>
-              <small id="wind-phase-hint">ATMOSPHERIC FLOW</small>
+              <small id="wind-phase-hint" aria-label="Wind phase and upcoming gust or lull" aria-live="polite">ATMOSPHERIC FLOW</small>
             </div>
             <div class="scene-readout">
               <div class="readout-label"><span>CORE CHARGE</span><b id="charge-value">00%</b></div>
@@ -146,6 +150,10 @@
             <div class="scene-readout scene-clock">
               <div class="readout-label"><span id="scene-timer-label">TIME TO DUSK</span><b id="scene-timer">35.0</b></div>
               <small id="scene-clock-hint">CHARGE THE HEART BEFORE NIGHTFALL</small>
+            </div>
+            <div class="scene-readout scene-status" id="gameplay-status-readout" data-state="idle">
+              <div class="readout-label"><span>GAME STATUS</span><b id="gameplay-status">STANDBY</b></div>
+              <small id="gameplay-status-detail">AWAITING OPERATOR INPUT</small>
             </div>
           </aside>
 
@@ -161,7 +169,7 @@
               <small id="console-instruction">W accelerates; S brakes. Align both dials in the 30–60 RPM band; + / − trims. Above 70 ends the run.</small>
               <div class="console-status-row">
                 <div class="alignment-readout"><span id="alignment-status">0 / 2 IN SAFE</span><span class="alignment-pips"><i></i><i></i></span></div>
-                <div class="gravity-readout" id="gravity-indicator" aria-label="In Levels 1 and 2, every fifth player action shifts gravity 90 degrees clockwise, changing shaft torque and particle drift" aria-live="polite" hidden>
+                <div class="gravity-readout" id="gravity-indicator" aria-label="Current gravity direction; gravity shifts every fifth action in Levels 1 and 2" aria-live="polite">
                   <span>GRAVITY</span>
                   <strong id="gravity-direction">DOWN ↓</strong>
                   <small id="gravity-action-count">0 / 5 · NEXT 90° CW</small>
@@ -193,6 +201,7 @@
             <p>TRIAL REPORT</p>
             <h2 id="run-result-title">WORKSHOP COMPLETE</h2>
             <div id="run-result-message"></div>
+            <p class="result-score">FINAL SCORE <strong id="result-score">0</strong></p>
             <div class="run-result-actions">
               <button class="result-button result-primary" id="next-level" type="button" hidden>NEXT LEVEL — FINALE</button>
               <button class="result-button result-primary" id="retry-run" type="button">RETRY LEVEL 1</button>

@@ -13,6 +13,13 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - **Level Selection** offers Level 1 (guided 75-second workshop), Level 2 (45-second pressure finale), Standard (35 seconds), Endurance (45 seconds), and Time Attack (25 seconds).
 - **How to Play** shows the controls and objective.
 - **Settings** lets you change the instrument accent and reduce animation.
+- The in-run HUD shows the selected level, both RPM gauges, score, gravity direction, wind phase warnings, and live engine status. Gravity is fixed in modes without gravity shifts.
+
+## Scoring
+
+- Earn **10 points per second** while both flywheels are in the safe RPM band, or **2 points per second** while one is safe.
+- Each successful core pulse adds **20 points per percentage point of charge** gained.
+- A victory adds **25 points per second remaining**. Your final score appears on the trial report.
 
 ## Controls
 
