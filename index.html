@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#17130f">
+    <meta name="description" content="Enter the Kinetic Tachometer: a steampunk-inspired browser racing game.">
+    <title>Kinetic Tachometer</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar menu-topbar">
+        <a class="brand" href="#" aria-label="Kinetic Tachometer home">
+          <span class="brand-mark" aria-hidden="true">K</span>
+          <span>KINETIC<span class="brand-light"> / TACHOMETER</span></span>
+        </a>
+        <div class="top-note"><span class="status-dot"></span> AETHER DRIVE SYSTEMS <span class="top-divider">/</span> EST. 1897</div>
+      </header>
+
+      <section class="main-menu" id="main-menu" aria-label="Main menu">
+        <div class="menu-copy">
+          <p class="eyebrow"><span class="eyebrow-rule"></span> AETHER DRIVE SYSTEMS PRESENTS</p>
+          <h1 class="menu-title">KINETIC<br><span>TACHOMETER</span></h1>
+          <p class="menu-tagline">Master the machine.<br><em>Own the redline.</em></p>
+          <p class="menu-description">A test of nerve, timing, and finely tuned brass. Take your place at the wheel.</p>
+
+          <nav class="menu-nav" aria-label="Main menu options">
+            <button class="menu-button selected" type="button" data-menu-action="play"><span class="menu-icon" aria-hidden="true">↗</span><span>Play</span><span class="menu-arrow" aria-hidden="true">⟶</span></button>
+            <button class="menu-button" type="button" data-menu-action="levels"><span class="menu-icon" aria-hidden="true">⚙</span><span>Level Selection</span><span class="menu-arrow" aria-hidden="true">⟶</span></button>
+            <button class="menu-button" type="button" data-menu-action="howto"><span class="menu-icon" aria-hidden="true">≋</span><span>How to Play</span><span class="menu-arrow" aria-hidden="true">⟶</span></button>
+            <button class="menu-button" type="button" data-menu-action="settings"><span class="menu-icon" aria-hidden="true">⛭</span><span>Settings</span><span class="menu-arrow" aria-hidden="true">⟶</span></button>
+          </nav>
+          <div class="menu-foot"><span class="status-dot"></span> ENGINE STANDBY <span class="foot-divider">·</span> READY WHEN YOU ARE</div>
+        </div>
+
+        <div class="menu-art">
+          <div class="art-corner corner-tl"></div><div class="art-corner corner-tr"></div>
+          <div class="art-corner corner-bl"></div><div class="art-corner corner-br"></div>
+          <div class="art-meta"><span>FIG. 01 — KINETIC DRIVE</span><span>MK. IV / 1897</span></div>
+          <div class="gear-ornament gear-large" aria-hidden="true">⚙</div>
+          <div class="gear-ornament gear-small" aria-hidden="true">⚙</div>
+          <div class="dial-halo" aria-hidden="true"></div>
+          <svg class="menu-dial" viewBox="0 0 420 390" role="img" aria-label="Illustrated brass tachometer resting at zero RPM">
+            <defs>
+              <linearGradient id="brass-gradient" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0" stop-color="#f0d18a"></stop><stop offset=".48" stop-color="#a87539"></stop><stop offset="1" stop-color="#edc879"></stop>
+              </linearGradient>
+              <radialGradient id="dial-face"><stop offset="0" stop-color="#2b2720"></stop><stop offset="1" stop-color="#141513"></stop></radialGradient>
+            </defs>
+            <circle class="dial-outer" cx="210" cy="195" r="166"></circle>
+            <circle class="dial-rim" cx="210" cy="195" r="151"></circle>
+            <circle class="dial-face" cx="210" cy="195" r="137"></circle>
+            <path class="dial-arc" d="M 96 288 A 148 148 0 1 1 324 288"></path>
+            <path class="dial-accent" d="M 303 287 A 119 119 0 0 1 310 267"></path>
+            <g class="dial-ticks">
+              <line x1="83" y1="279" x2="105" y2="263"></line><line x1="67" y1="207" x2="94" y2="207"></line>
+              <line x1="87" y1="135" x2="110" y2="148"></line><line x1="142" y1="77" x2="155" y2="101"></line>
+              <line x1="210" y1="55" x2="210" y2="83"></line><line x1="278" y1="77" x2="265" y2="101"></line>
+              <line x1="333" y1="135" x2="310" y2="148"></line><line x1="353" y1="207" x2="326" y2="207"></line>
+              <line x1="337" y1="279" x2="315" y2="263"></line>
+            </g>
+            <g class="dial-numbers"><text x="81" y="304">0</text><text x="79" y="174">2</text><text x="210" y="98">4</text><text x="341" y="174">6</text><text x="339" y="304">8</text></g>
+            <text class="dial-label" x="210" y="217">RPM × 1000</text>
+            <line class="dial-needle" x1="210" y1="195" x2="118" y2="278"></line>
+            <circle class="dial-hub-ring" cx="210" cy="195" r="13"></circle><circle class="dial-hub" cx="210" cy="195" r="6"></circle>
+            <text class="dial-reading" x="210" y="258">0.0</text>
+          </svg>
+          <div class="dial-caption"><span class="caption-line"></span><span>PRECISION ENGINE No. 04</span><span class="caption-line"></span></div>
+          <div class="menu-info" id="menu-info" aria-live="polite">
+            <p class="info-kicker">YOUR MACHINE AWAITS</p>
+            <p class="info-title">Five gears.<br>One perfect run.</p>
+            <p class="info-copy">Catch the green band. Shift clean. Leave the redline behind.</p>
+          </div>
+          <div class="art-footer"><span>BRASS / STEAM / SPEED</span><span>51° 30' N — THE MOTOR CITY</span></div>
+        </div>
+      </section>
+
+      <section class="game-view" id="game-view" hidden aria-label="Kinetic Tachometer game">
+      <header class="topbar game-topbar">
+        <a class="brand" href="#" aria-label="Kinetic Tachometer">
+          <span class="brand-mark" aria-hidden="true">K</span>
+          <span>KINETIC<span class="brand-light"> / TACHOMETER</span></span>
+        </a>
+        <button class="back-menu" id="back-menu" type="button">← MAIN MENU</button>
+      </header>
+      <section class="game-layout" aria-label="Race dashboard">
+        <div class="instrument-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">THE REDLINE RUN</p>
+              <h1>Find your <span>shift.</span></h1>
+            </div>
+            <div class="run-state" id="run-state"><span></span> READY</div>
+          </div>
+
+          <div class="dashboard">
+            <div class="gauge-wrap">
+              <div class="gauge-label">ENGINE SPEED <span>× 1000 RPM</span></div>
+              <svg class="tachometer" viewBox="0 0 320 300" role="img" aria-labelledby="gauge-title gauge-description">
+                <title id="gauge-title">Engine tachometer</title>
+                <desc id="gauge-description">The needle shows engine speed. Shift while it is in the green zone.</desc>
+                <path class="gauge-track" d="M 69 251 A 130 130 0 1 1 251 251"></path>
+                <g id="gauge-arcs"></g>
+                <g id="gauge-ticks"></g>
+                <text class="gauge-number" x="55" y="221">0</text>
+                <text class="gauge-number" x="69" y="118">2</text>
+                <text class="gauge-number" x="160" y="64">4</text>
+                <text class="gauge-number" x="251" y="118">6</text>
+                <text class="gauge-number" x="265" y="221">8</text>
+                <text class="gauge-unit" x="160" y="192">RPM</text>
+                <line id="needle" class="needle" x1="160" y1="169" x2="160" y2="68"></line>
+                <circle class="needle-hub" cx="160" cy="169" r="10"></circle>
+                <text class="gauge-readout" id="rpm-readout" x="160" y="226">0.0</text>
+              </svg>
+              <div class="redline-caption"><span class="redline-key"></span> REDLINE <strong>8,000</strong></div>
+            </div>
+
+            <div class="telemetry">
+              <div class="speed-block">
+                <p class="metric-label">GROUND SPEED <span>KM/H</span></p>
+                <div class="speed-value"><span id="speed-readout">00</span><small>KM/H</small></div>
+              </div>
+
+              <div class="gear-block">
+                <p class="metric-label">TRANSMISSION</p>
+                <div class="gear-display" id="gear-readout" aria-label="Current gear">N</div>
+                <div class="gear-track" id="gear-track" aria-label="Gear progress">
+                  <span class="gear-step active">1</span><span class="gear-step">2</span><span class="gear-step">3</span><span class="gear-step">4</span><span class="gear-step">5</span>
+                </div>
+              </div>
+
+              <div class="timer-block">
+                <p class="metric-label">TIME REMAINING</p>
+                <div class="timer-value" id="timer-readout">35<span>.0</span></div>
+              </div>
+
+              <div class="shift-window">
+                <span class="window-icon" aria-hidden="true">↗</span>
+                <p><strong>SHIFT WINDOW</strong><br>Wait for the needle to hit green.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="control-button throttle-button" id="throttle-button" type="button" aria-label="Hold to accelerate">
+              <span class="button-icon" aria-hidden="true">↑</span>
+              <span class="button-copy"><strong>THROTTLE</strong><small>HOLD <kbd>W</kbd> OR <kbd>↑</kbd></small></span>
+              <span class="hold-indicator" aria-hidden="true"></span>
+            </button>
+            <button class="control-button shift-button" id="shift-button" type="button" aria-label="Shift up">
+              <span class="button-icon" aria-hidden="true">⇧</span>
+              <span class="button-copy"><strong>SHIFT UP</strong><small>PRESS <kbd>SPACE</kbd> OR <kbd>ENTER</kbd></small></span>
+              <span class="shift-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+          </div>
+
+          <footer class="panel-footer">
+            <span>FIVE GEARS. ONE CLEAN RUN.</span>
+            <span id="message-line" aria-live="polite">Hold throttle to build revs.</span>
+          </footer>
+        </div>
+
+        <aside class="side-panel">
+          <div class="side-top">
+            <p class="eyebrow">QUICK BRIEF</p>
+            <h2>Drive the<br>green band.</h2>
+            <p class="brief-copy">Build RPM with the throttle. Shift at the right moment to keep your momentum and reach fifth gear before the clock runs out.</p>
+          </div>
+
+          <div class="how-to">
+            <div class="how-row"><span class="how-number">01</span><span>Hold throttle to climb the tachometer.</span></div>
+            <div class="how-row"><span class="how-number">02</span><span>Shift inside the <b>green window</b> for a clean launch.</span></div>
+            <div class="how-row"><span class="how-number">03</span><span>Hit the redline and you'll lose momentum.</span></div>
+          </div>
+
+          <div class="best-run">
+            <div><p class="metric-label">PERSONAL BEST</p><p class="best-value" id="best-readout">—</p></div>
+            <span class="trophy" aria-hidden="true">✳</span>
+          </div>
+
+          <button class="start-button" id="start-button" type="button">
+            <span>START ENGINE</span><span aria-hidden="true">↗</span>
+          </button>
+          <p class="side-footnote">NO DOWNLOAD · JUST GOOD TIMING</p>
+        </aside>
+      </section>
+      </section>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </main>
+  </body>
+</html>
