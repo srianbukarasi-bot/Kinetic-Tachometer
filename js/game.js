@@ -3,6 +3,7 @@
 
   const LEVELS = {
     level1: { label: "LEVEL 1", seconds: 75, detail: "Guided workshop · 75 sec", tutorial: true },
+    level2: { label: "LEVEL 2", seconds: 45, detail: "Pressure finale · 45 sec", finale: true, initialPressure: 45 },
     standard: { label: "STANDARD", seconds: 35, detail: "Balanced · 35 sec" },
     endurance: { label: "ENDURANCE", seconds: 45, detail: "Relaxed · 45 sec" },
     sprint: { label: "TIME ATTACK", seconds: 25, detail: "Fierce · 25 sec" }
@@ -30,6 +31,14 @@
   const TUTORIAL_LULL_BOOST = .12;
   const TUTORIAL_LULL_DRAG = .28;
   const TUTORIAL_DRIVE_SCALE = .45;
+  const FINALE_SURGE_SECONDS = 4;
+  const FINALE_LULL_SECONDS = 4;
+  const FINALE_SURGE_BOOST = 1.35;
+  const FINALE_LULL_BOOST = .22;
+  const FINALE_LULL_DRAG = .42;
+  const FINALE_DRIVE_SCALE = .82;
+  const FINALE_ZONE_BOOST = .12;
+  const FINALE_ZONE_STALL = 9;
   const ACTIONS_PER_GRAVITY_SHIFT = 5;
   const GRAVITY_DIRECTIONS = [
     { name: "DOWN", arrow: "↓", x: 0, y: 1 },
@@ -128,9 +137,9 @@
   let timeLeft = LEVELS[selectedLevel].seconds;
   let tutorialStep = 0;
   let tutorialPeakRotorSpeed = 0;
-  let tutorialElapsed = 0;
-  let tutorialWindPhase = "gust";
-  let tutorialPhaseRemaining = TUTORIAL_GUST_SECONDS;
+  let windCycleElapsed = 0;
+  let windCyclePhase = "gust";
+  let windPhaseRemaining = TUTORIAL_GUST_SECONDS;
   let gravityDirectionIndex = 0;
   let gravityVector = GRAVITY_DIRECTIONS[0];
   let actionsSinceGravityShift = 0;
@@ -160,11 +169,12 @@
         <p class="info-kicker">FIELD MANUAL / QUICK START</p>
         <p class="info-title">Wake the sculpture.</p>
         <ol class="howto-list">
-          <li><b>01</b><span>Choose <strong>Level 1</strong> for a guided 75-second workshop trial with gust and lull cycles.</span></li>
+          <li><b>01</b><span>Choose <strong>Level 1</strong> for the guided workshop; complete it to open the <strong>Level 2 finale</strong>.</span></li>
           <li><b>02</b><span>Hold <strong>W</strong> / <strong>↑</strong> or <strong>Catch Wind</strong> to accelerate. Hold <strong>S</strong> / <strong>↓</strong> or <strong>Brake Shaft</strong> to reduce speed.</span></li>
           <li><b>03</b><span>Align both gauges: each must stay in the <strong>30–60 RPM</strong> safe band. Trim with <strong>− / +</strong> (A/D brass, J/L patina).</span></li>
           <li><b>04</b><span>Above <strong>70 RPM</strong> is redline and ends the run. Charge the core to 100 before time runs out; pulse with <strong>Space</strong>.</span></li>
           <li><b>05</b><span>In Level 1, every fifth control activation rotates gravity <strong>90° clockwise</strong>. Holding a control counts once.</span></li>
+          <li><b>06</b><span><strong>Level 2</strong> starts under pressure. A moving amber gust boosts the wheel it crosses; the orange stall front briefly drains momentum. Watch its path and the phase warning, then brake or trim as needed.</span></li>
         </ol>`;
       return;
     }
@@ -194,6 +204,12 @@
       consoleKicker.textContent = step.kicker;
       consoleHeading.textContent = step.heading;
       consoleInstruction.textContent = step.instruction;
+      return;
+    }
+    if (LEVELS[selectedLevel].finale) {
+      consoleKicker.textContent = "LEVEL 2 / HIGH-PRESSURE FINALE";
+      consoleHeading.textContent = "Ride the pressure waves.";
+      consoleInstruction.textContent = "Follow the moving band left to right: amber gusts boost a wheel; orange stall zones briefly drain momentum. Keep both wheels in the 30–60 RPM band, pulse with pressure, and stay below 70 RPM.";
       return;
     }
     consoleKicker.textContent = "OPERATOR CONTROLS";
@@ -226,20 +242,25 @@
     }
   }
 
-  function updateTutorialWind(delta) {
-    if (!LEVELS[selectedLevel].tutorial) return;
-    tutorialElapsed += delta;
-    const cycleLength = TUTORIAL_GUST_SECONDS + TUTORIAL_LULL_SECONDS;
-    const cyclePosition = tutorialElapsed % cycleLength;
-    const nextPhase = cyclePosition < TUTORIAL_GUST_SECONDS ? "gust" : "lull";
-    tutorialPhaseRemaining = nextPhase === "gust"
-      ? TUTORIAL_GUST_SECONDS - cyclePosition
+  function updateWindCycle(delta) {
+    const level = LEVELS[selectedLevel];
+    if (!level.tutorial && !level.finale) return;
+    windCycleElapsed += delta;
+    const gustSeconds = level.finale ? FINALE_SURGE_SECONDS : TUTORIAL_GUST_SECONDS;
+    const lullSeconds = level.finale ? FINALE_LULL_SECONDS : TUTORIAL_LULL_SECONDS;
+    const cycleLength = gustSeconds + lullSeconds;
+    const cyclePosition = windCycleElapsed % cycleLength;
+    const nextPhase = cyclePosition < gustSeconds ? "gust" : "lull";
+    windPhaseRemaining = nextPhase === "gust"
+      ? gustSeconds - cyclePosition
       : cycleLength - cyclePosition;
-    if (nextPhase === tutorialWindPhase) return;
-    tutorialWindPhase = nextPhase;
-    showToast(nextPhase === "gust"
-      ? "WIND GUST — SHAFT ACCELERATES"
-      : "WIND LULL — FLYWHEEL MOMENTUM FADES");
+    if (nextPhase === windCyclePhase) return;
+    windCyclePhase = nextPhase;
+    showToast(level.finale
+      ? nextPhase === "gust" ? "PRESSURE SURGE — RPM RISING" : "PRESSURE LULL — BRAKE OR TRIM"
+      : nextPhase === "gust"
+        ? "WIND GUST — SHAFT ACCELERATES"
+        : "WIND LULL — FLYWHEEL MOMENTUM FADES");
   }
 
   function registerPlayerAction() {
@@ -261,30 +282,44 @@
 
   function updateReadouts() {
     const isTutorial = LEVELS[selectedLevel].tutorial;
+    const isFinale = LEVELS[selectedLevel].finale;
+    const hasWindCycle = isTutorial || isFinale;
     const tutorialLessonComplete = !isTutorial || tutorialStep >= 2;
     windValue.textContent = `${Math.round(pressure)}%`;
     windMeter.style.width = `${pressure}%`;
     chargeValue.textContent = `${Math.round(charge)}%`;
     chargeMeter.style.width = `${charge}%`;
-    timerLabel.textContent = isTutorial ? "WORKSHOP CLOCK" : "TIME TO DUSK";
+    timerLabel.textContent = isTutorial ? "WORKSHOP CLOCK" : isFinale ? "FINALE CLOCK" : "TIME TO DUSK";
     timerReadout.textContent = Math.max(0, timeLeft).toFixed(1);
     chargeHint.textContent = tutorialLessonComplete ? "AMBER LUMEN RESERVE" : "COMPLETE CONTROL LESSON FIRST";
     timerHint.textContent = isTutorial
       ? tutorialLessonComplete ? "CHARGE CORE BEFORE CLOCK RUNS OUT" : "LEARN WIND AND BRAKE CONTROLS"
-      : "CHARGE THE HEART BEFORE NIGHTFALL";
-    if (isTutorial) {
-      const countdown = Math.max(1, Math.ceil(tutorialPhaseRemaining));
-      windPhaseHint.textContent = tutorialWindPhase === "gust"
-        ? tutorialPhaseRemaining <= 2
-          ? `LULL IN ${countdown}s · MOMENTUM MAY FADE`
-          : `GUST · ${countdown}s · WIND BOOST`
-        : `LULL · ${countdown}s · RPM WILL FALL`;
+      : isFinale ? "SURVIVE THE SURGES; CHARGE BEFORE DUSK" : "CHARGE THE HEART BEFORE NIGHTFALL";
+    if (isTutorial || isFinale) {
+      const countdown = Math.max(1, Math.ceil(windPhaseRemaining));
+      if (isFinale) {
+        const zoneTarget = getFinaleZoneTarget();
+        const targetCue = zoneTarget
+          ? `${zoneTarget.side} IN ${Math.max(1, Math.ceil(zoneTarget.seconds))}s`
+          : "FRONT CLEAR";
+        windPhaseHint.textContent = windCyclePhase === "gust"
+          ? windPhaseRemaining <= 1.5
+            ? `LULL IN ${countdown}s · BRAKE FOR ${targetCue}`
+            : `GUST → ${targetCue} · RPM BOOST`
+          : `STALL → ${targetCue} · MOMENTUM DRAIN`;
+      } else {
+        windPhaseHint.textContent = windCyclePhase === "gust"
+          ? windPhaseRemaining <= 2
+            ? `LULL IN ${countdown}s · MOMENTUM MAY FADE`
+            : `GUST · ${countdown}s · WIND BOOST`
+          : `LULL · ${countdown}s · RPM WILL FALL`;
+      }
     } else {
       windPhaseHint.textContent = "ATMOSPHERIC FLOW";
     }
-    windPhaseHint.classList.toggle("is-gust", isTutorial && tutorialWindPhase === "gust" && tutorialPhaseRemaining > 2);
-    windPhaseHint.classList.toggle("is-warning", isTutorial && tutorialWindPhase === "gust" && tutorialPhaseRemaining <= 2);
-    windPhaseHint.classList.toggle("is-lull", isTutorial && tutorialWindPhase === "lull");
+    windPhaseHint.classList.toggle("is-gust", hasWindCycle && windCyclePhase === "gust" && windPhaseRemaining > (isFinale ? 1.5 : 2));
+    windPhaseHint.classList.toggle("is-warning", hasWindCycle && windCyclePhase === "gust" && windPhaseRemaining <= (isFinale ? 1.5 : 2));
+    windPhaseHint.classList.toggle("is-lull", hasWindCycle && windCyclePhase === "lull");
     gravityIndicator.hidden = !isTutorial;
     gravityDirection.textContent = `${gravityVector.name} ${gravityVector.arrow}`;
     gravityActionCount.textContent = `${actionsSinceGravityShift} / ${ACTIONS_PER_GRAVITY_SHIFT} · NEXT 90° CW`;
@@ -328,11 +363,19 @@
   function updateFlywheelSpeeds(delta) {
     const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
     const driveRpm = rotorSpeed * 60 / (Math.PI * 2) * motionScale;
-    const brassTarget = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.brass + brassFlywheelTrim);
-    const patinaTarget = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.patina + patinaFlywheelTrim);
+    const brassZone = getFinaleZoneStrength("brass");
+    const patinaZone = getFinaleZoneStrength("patina");
+    const brassSurge = LEVELS[selectedLevel].finale && windCyclePhase === "gust" ? 1 + brassZone * FINALE_ZONE_BOOST : 1;
+    const patinaSurge = LEVELS[selectedLevel].finale && windCyclePhase === "gust" ? 1 + patinaZone * FINALE_ZONE_BOOST : 1;
+    const brassTarget = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.brass * brassSurge + brassFlywheelTrim);
+    const patinaTarget = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.patina * patinaSurge + patinaFlywheelTrim);
     const driveTransfer = 1 - Math.exp(-FLYWHEEL_DRIVE_RESPONSE * delta);
     brassFlywheelRpm += (brassTarget - brassFlywheelRpm) * driveTransfer;
     patinaFlywheelRpm += (patinaTarget - patinaFlywheelRpm) * driveTransfer;
+    if (LEVELS[selectedLevel].finale && windCyclePhase === "lull") {
+      brassFlywheelRpm = Math.max(0, brassFlywheelRpm - brassZone * FINALE_ZONE_STALL * delta);
+      patinaFlywheelRpm = Math.max(0, patinaFlywheelRpm - patinaZone * FINALE_ZONE_STALL * delta);
+    }
     const couplingShare = (1 - Math.exp(-SHAFT_COUPLING_RESPONSE * delta)) * .5;
     const transferredRpm = (brassFlywheelRpm - patinaFlywheelRpm) * couplingShare;
     brassFlywheelRpm = Math.max(0, brassFlywheelRpm - transferredRpm);
@@ -455,7 +498,7 @@
         : "Nightfall. Return to the garage and try again.";
     runResult.classList.toggle("is-victory", won);
     runResultTitle.textContent = won
-      ? selectedLevel === "level1" ? "WORKSHOP COMPLETE" : "ENGINE AWAKENED"
+      ? selectedLevel === "level1" ? "WORKSHOP COMPLETE" : LEVELS[selectedLevel].finale ? "FINALE COMPLETE" : "ENGINE AWAKENED"
       : failureReason === "redline" ? "REDLINE FAILURE" : "TIME EXPIRED";
     runResultMessage.textContent = objectiveCopy.textContent;
     nextLevelButton.hidden = !won || selectedLevel !== "level1";
@@ -475,7 +518,8 @@
     active = true;
     windHeld = false;
     brakeHeld = false;
-    pressure = 18;
+    const level = LEVELS[selectedLevel];
+    pressure = level.initialPressure === undefined ? 18 : level.initialPressure;
     charge = 0;
     brassFlywheelSpeed = 0;
     patinaFlywheelSpeed = 0;
@@ -488,9 +532,11 @@
     timeLeft = LEVELS[selectedLevel].seconds;
     tutorialStep = 0;
     tutorialPeakRotorSpeed = 0;
-    tutorialElapsed = 0;
-    tutorialWindPhase = LEVELS[selectedLevel].tutorial ? "gust" : "normal";
-    tutorialPhaseRemaining = LEVELS[selectedLevel].tutorial ? TUTORIAL_GUST_SECONDS : 0;
+    windCycleElapsed = 0;
+    windCyclePhase = level.tutorial || level.finale ? "gust" : "normal";
+    windPhaseRemaining = level.tutorial
+      ? TUTORIAL_GUST_SECONDS
+      : level.finale ? FINALE_SURGE_SECONDS : 0;
     gravityDirectionIndex = 0;
     gravityVector = GRAVITY_DIRECTIONS[gravityDirectionIndex];
     actionsSinceGravityShift = 0;
@@ -503,9 +549,11 @@
     mainMenu.hidden = true;
     gameView.hidden = false;
     sceneLevel.textContent = LEVELS[selectedLevel].label;
-    objectiveCopy.textContent = LEVELS[selectedLevel].tutorial
+    objectiveCopy.textContent = level.tutorial
       ? "Follow the prompts, then charge the core before time runs out."
-      : "Gather the wind. Awaken the engine.";
+      : level.finale
+        ? "Pressure is already climbing. Master the surges, align both wheels, and charge the core."
+        : "Gather the wind. Awaken the engine.";
     windControl.disabled = false;
     brakeControl.disabled = false;
     pulseControl.disabled = Boolean(LEVELS[selectedLevel].tutorial);
@@ -536,7 +584,7 @@
 
   function startNextLevel() {
     if (active || selectedLevel !== "level1" || charge < 100) return;
-    selectedLevel = "standard";
+    selectedLevel = "level2";
     localStorage.setItem("kineticLevel", selectedLevel);
     startRun();
   }
@@ -556,6 +604,95 @@
       phase: Math.random() * Math.PI * 2,
       speed: .18 + Math.random() * .75
     }));
+  }
+
+  function getFinaleZoneState() {
+    const cycleLength = FINALE_SURGE_SECONDS + FINALE_LULL_SECONDS;
+    const cyclePosition = windCycleElapsed % cycleLength;
+    const progress = cyclePosition / cycleLength;
+    return {
+      centerX: width * (-.15 + progress * 1.3),
+      halfWidth: Math.max(38, width * .055),
+      surge: cyclePosition < FINALE_SURGE_SECONDS
+    };
+  }
+
+  function getFinaleZoneTarget() {
+    const radius = Math.max(72, Math.min(width * .255, height * .255));
+    const centerX = width * .51;
+    const wheelRadius = radius * .29;
+    const zone = getFinaleZoneState();
+    const influence = zone.halfWidth + wheelRadius * .45;
+    const wheels = [
+      { side: "BRASS", x: centerX - radius * .31 },
+      { side: "PATINA", x: centerX + radius * .31 }
+    ];
+    const target = wheels.find((wheel) => wheel.x + influence >= zone.centerX);
+    if (!target) return null;
+    const zoneSpeed = width * 1.3 / (FINALE_SURGE_SECONDS + FINALE_LULL_SECONDS);
+    return {
+      side: target.side,
+      seconds: Math.max(0, (target.x - influence - zone.centerX) / zoneSpeed)
+    };
+  }
+
+  function getFinaleZoneStrength(side) {
+    if (!LEVELS[selectedLevel].finale) return 0;
+    const radius = Math.max(72, Math.min(width * .255, height * .255));
+    const centerX = width * .51;
+    const wheelOffset = radius * .31;
+    const wheelX = side === "brass" ? centerX - wheelOffset : centerX + wheelOffset;
+    const wheelRadius = radius * .29;
+    const zone = getFinaleZoneState();
+    const influence = zone.halfWidth + wheelRadius * .45;
+    return Math.max(0, 1 - Math.abs(wheelX - zone.centerX) / influence);
+  }
+
+  function drawFinaleWindZone() {
+    if (!LEVELS[selectedLevel].finale) return;
+    const zone = getFinaleZoneState();
+    const top = height * .52;
+    const zoneHeight = height * .28;
+    const color = zone.surge ? "#f2bc69" : "#ff9277";
+    const labelX = Math.max(44, Math.min(width - 44, zone.centerX));
+    context.save();
+    const gradient = context.createLinearGradient(zone.centerX - zone.halfWidth, 0, zone.centerX + zone.halfWidth, 0);
+    gradient.addColorStop(0, `${color}00`);
+    gradient.addColorStop(.5, `${color}40`);
+    gradient.addColorStop(1, `${color}00`);
+    context.fillStyle = gradient;
+    context.fillRect(zone.centerX - zone.halfWidth, top, zone.halfWidth * 2, zoneHeight);
+    context.strokeStyle = `${color}a8`;
+    context.lineWidth = 2;
+    context.setLineDash([5, 6]);
+    context.beginPath();
+    context.moveTo(zone.centerX - zone.halfWidth, top);
+    context.lineTo(zone.centerX - zone.halfWidth, top + zoneHeight);
+    context.moveTo(zone.centerX + zone.halfWidth, top);
+    context.lineTo(zone.centerX + zone.halfWidth, top + zoneHeight);
+    context.stroke();
+    context.setLineDash([]);
+    const label = zone.surge ? "GUST FRONT →" : "STALL FRONT →";
+    context.font = '700 8px "DM Mono", Consolas, monospace';
+    const labelWidth = context.measureText(label).width + 12;
+    context.fillStyle = "#101513e8";
+    context.fillRect(labelX - labelWidth / 2, top - 22, labelWidth, 15);
+    context.strokeStyle = color;
+    context.lineWidth = 1;
+    context.strokeRect(labelX - labelWidth / 2, top - 22, labelWidth, 15);
+    context.fillStyle = color;
+    context.textAlign = "center";
+    context.fillText(label, labelX, top - 11);
+    context.beginPath();
+    context.moveTo(labelX - 14, top + 12);
+    context.lineTo(labelX + 14, top + 12);
+    context.lineTo(labelX + 7, top + 6);
+    context.moveTo(labelX + 14, top + 12);
+    context.lineTo(labelX + 7, top + 18);
+    context.strokeStyle = color;
+    context.lineWidth = 1.5;
+    context.stroke();
+    context.restore();
   }
 
   function drawBackground(now, reducedMotion) {
@@ -971,6 +1108,7 @@
     drawBackground(now, reducedMotion);
     drawWind(now, reducedMotion, accent);
     drawMachine(now, reducedMotion, accent);
+    drawFinaleWindZone();
   }
 
   function gameLoop(timestamp) {
@@ -979,18 +1117,25 @@
     lastFrame = timestamp;
     if (timeLeft !== null) timeLeft -= delta;
 
-    updateTutorialWind(delta);
+    updateWindCycle(delta);
     const isTutorial = LEVELS[selectedLevel].tutorial;
-    const windFactor = !isTutorial ? 1 : tutorialWindPhase === "gust" ? TUTORIAL_GUST_BOOST : TUTORIAL_LULL_BOOST;
+    const isFinale = LEVELS[selectedLevel].finale;
+    const windFactor = isTutorial
+      ? windCyclePhase === "gust" ? TUTORIAL_GUST_BOOST : TUTORIAL_LULL_BOOST
+      : isFinale
+        ? windCyclePhase === "gust" ? FINALE_SURGE_BOOST : FINALE_LULL_BOOST
+        : 1;
     if (windHeld) {
       pressure = Math.min(100, pressure + delta * 39 * windFactor);
     } else {
       pressure = Math.max(0, pressure - delta * 8);
     }
     const windAcceleration = windHeld
-      ? (2.3 + pressure * .024) * windFactor * (isTutorial ? TUTORIAL_DRIVE_SCALE : 1)
+      ? (2.3 + pressure * .024) * windFactor * (isTutorial ? TUTORIAL_DRIVE_SCALE : isFinale ? FINALE_DRIVE_SCALE : 1)
       : 0;
-    const lullDrag = isTutorial && tutorialWindPhase === "lull" ? TUTORIAL_LULL_DRAG : 0;
+    const lullDrag = isTutorial && windCyclePhase === "lull"
+      ? TUTORIAL_LULL_DRAG
+      : isFinale && windCyclePhase === "lull" ? FINALE_LULL_DRAG : 0;
     const shaftDrag = .22 + rotorSpeed * .12 + lullDrag;
     const flywheelLoad = (brassFlywheelRpm + patinaFlywheelRpm) * SHAFT_FLYWHEEL_LOAD;
     const brakeDeceleration = brakeHeld ? 5.5 : 0;

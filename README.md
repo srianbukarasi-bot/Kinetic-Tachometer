@@ -10,7 +10,7 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 ## Main menu
 
 - **Play** starts a wind-powered Canvas run with the selected level.
-- **Level Selection** offers Level 1 (guided 75-second workshop), Standard (35 seconds), Endurance (45 seconds), and Time Attack (25 seconds).
+- **Level Selection** offers Level 1 (guided 75-second workshop), Level 2 (45-second pressure finale), Standard (35 seconds), Endurance (45 seconds), and Time Attack (25 seconds).
 - **How to Play** shows the controls and objective.
 - **Settings** lets you change the instrument accent and reduce animation.
 
@@ -19,10 +19,11 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - Hold **W** or **Up Arrow** (or **Catch the Wind**) to accelerate the shaft and both flywheels.
 - Hold **S** or **Down Arrow** (or **Brake Shaft**) to reduce speed; momentum carries through a smooth coast.
 - Level 1 has a gentler drive response. Its 6-second gusts boost shaft acceleration; 4-second lulls weaken the drive and add shaft drag, gradually bleeding flywheel RPM. The wind panel warns when a lull is approaching.
+- Level 2 starts with 45% wind pressure and cycles through 4-second surges and 4-second lulls. A visible band moves left to right across the flywheels: amber gusts boost the wheel they cross, while the orange stall front briefly drains momentum. The front begins off-screen and the HUD warns before a lull, leaving time to brake or trim.
 - In Level 1, each wind/brake activation, trim press, or pulse counts once; every fifth action rotates the displayed gravity direction 90° clockwise. Holding a control counts once, not every frame.
 - Use **− / +** below each RPM gauge to trim its wheel by 5 RPM (**A/D** for brass, **J/L** for patina).
 - Trimming one wheel transfers torque through the shared shaft, nudging the other wheel and loading the common drive.
 - Align both tachometers with each wheel in the **30–60 RPM** safe band while catching wind to charge the core.
 - Exceeding **70 RPM** on either wheel immediately ends the run; the red gauge and warning identify the overspeed.
 - Press **Space** (or click **Pulse the Core**) while aligned and with enough pressure for an energy burst.
-- Fill the aether core before your selected level's timer expires. In Level 1, winning opens **Next Level — Standard**; redline or time expiry shows a failure screen with retry/garage options.
+- Fill the aether core before your selected level's timer expires. Winning Level 1 opens **Next Level — Finale**; redline or time expiry shows a failure screen with retry/garage options.
