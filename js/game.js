@@ -1,48 +1,44 @@
 (() => {
   "use strict";
 
-  const MAX_RPM = 8000;
-  const GREEN_START = 0.68;
-  const GREEN_END = 0.88;
   const LEVELS = {
     standard: { label: "STANDARD", seconds: 35, detail: "Balanced · 35 sec" },
     endurance: { label: "ENDURANCE", seconds: 45, detail: "Relaxed · 45 sec" },
     sprint: { label: "TIME ATTACK", seconds: 25, detail: "Fierce · 25 sec" }
   };
-  let runSeconds = LEVELS.standard.seconds;
-  const needle = document.querySelector("#needle");
-  const rpmReadout = document.querySelector("#rpm-readout");
-  const speedReadout = document.querySelector("#speed-readout");
-  const gearReadout = document.querySelector("#gear-readout");
-  const timerReadout = document.querySelector("#timer-readout");
-  const gearSteps = [...document.querySelectorAll(".gear-step")];
-  const gaugeArcs = document.querySelector("#gauge-arcs");
-  const gaugeTicks = document.querySelector("#gauge-ticks");
-  const throttleButton = document.querySelector("#throttle-button");
-  const shiftButton = document.querySelector("#shift-button");
-  const startButton = document.querySelector("#start-button");
-  const runState = document.querySelector("#run-state");
-  const messageLine = document.querySelector("#message-line");
-  const shiftWindow = document.querySelector(".shift-window");
-  const bestReadout = document.querySelector("#best-readout");
-  const toast = document.querySelector("#toast");
+  const canvas = document.querySelector("#wind-canvas");
+  const context = canvas.getContext("2d");
   const mainMenu = document.querySelector("#main-menu");
   const gameView = document.querySelector("#game-view");
   const menuInfo = document.querySelector("#menu-info");
   const menuButtons = [...document.querySelectorAll(".menu-button")];
   const backMenuButton = document.querySelector("#back-menu");
+  const windControl = document.querySelector("#wind-control");
+  const pulseControl = document.querySelector("#pulse-control");
+  const windValue = document.querySelector("#wind-value");
+  const windMeter = document.querySelector("#wind-meter");
+  const chargeValue = document.querySelector("#charge-value");
+  const chargeMeter = document.querySelector("#charge-meter");
+  const timerReadout = document.querySelector("#scene-timer");
+  const objectiveCopy = document.querySelector("#objective-copy");
+  const sceneToast = document.querySelector("#scene-toast");
+  const sceneLevel = document.querySelector("#scene-level");
 
-  let running = false;
-  let throttleHeld = false;
-  let rpm = 0;
-  let gear = 0;
-  let timeLeft = runSeconds;
-  let score = 0;
-  let lastFrame = 0;
-  let toastTimeout;
   let selectedLevel = localStorage.getItem("kineticLevel") || "standard";
-
   if (!LEVELS[selectedLevel]) selectedLevel = "standard";
+  let active = false;
+  let windHeld = false;
+  let pressure = 18;
+  let charge = 0;
+  let timeLeft = LEVELS[selectedLevel].seconds;
+  let rotorAngle = 0;
+  let lastFrame = 0;
+  let burst = 0;
+  let toastTimeout;
+  let width = 0;
+  let height = 0;
+  let pixelRatio = 1;
+  let particles = [];
 
   function showMenuInfo(section) {
     if (section === "levels") {
@@ -52,17 +48,17 @@
         <div class="level-options">
           ${Object.entries(LEVELS).map(([id, level]) => `<button class="level-card${selectedLevel === id ? " selected" : ""}" type="button" data-level="${id}" aria-pressed="${selectedLevel === id}"><strong>${level.label}</strong><span>${level.detail}</span></button>`).join("")}
         </div>
-        <button class="info-play" type="button" data-menu-play>ENTER THE RACE ↗</button>`;
+        <button class="info-play" type="button" data-menu-play>ENTER THE ENGINE ↗</button>`;
       return;
     }
     if (section === "howto") {
       menuInfo.innerHTML = `
-        <p class="info-kicker">FLIGHT MANUAL / QUICK START</p>
-        <p class="info-title">Three steps to speed.</p>
+        <p class="info-kicker">FIELD MANUAL / QUICK START</p>
+        <p class="info-title">Wake the sculpture.</p>
         <ol class="howto-list">
-          <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to build engine revs.</span></li>
-          <li><b>02</b><span>Press <strong>Space</strong> in the glowing green shift band.</span></li>
-          <li><b>03</b><span>Shift through all five gears before the clock runs dry.</span></li>
+          <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch the wind.</span></li>
+          <li><b>02</b><span>Keep the rotor turning to fill the amber core.</span></li>
+          <li><b>03</b><span>Tap <strong>Space</strong> to pulse extra energy into the heart.</span></li>
         </ol>`;
       return;
     }
@@ -70,7 +66,7 @@
       const accent = localStorage.getItem("kineticAccent") || "brass";
       const reduceMotion = localStorage.getItem("kineticReduceMotion") === "true";
       menuInfo.innerHTML = `
-        <p class="info-kicker">PERSONALIZE THE COCKPIT</p>
+        <p class="info-kicker">PERSONALIZE THE WORKSHOP</p>
         <p class="info-title">Workshop settings.</p>
         <div class="setting-row"><span>Instrument accent</span><span class="setting-swatches" aria-label="Instrument accent">
           <button class="swatch${accent === "brass" ? " selected" : ""}" type="button" data-accent="brass" aria-label="Brass accent" aria-pressed="${accent === "brass"}"></button>
@@ -82,8 +78,8 @@
     }
     menuInfo.innerHTML = `
       <p class="info-kicker">YOUR MACHINE AWAITS</p>
-      <p class="info-title">Five gears.<br>One perfect run.</p>
-      <p class="info-copy">Catch the green band. Shift clean. Leave the redline behind.</p>`;
+      <p class="info-title">A little wind.<br>A world of motion.</p>
+      <p class="info-copy">Catch the wind. Feed the heart of the machine. Let the whole sculpture sing.</p>`;
   }
 
   function setAccent(accent) {
@@ -93,192 +89,432 @@
     localStorage.setItem("kineticAccent", accent);
   }
 
+  function updateReadouts() {
+    windValue.textContent = `${Math.round(pressure)}%`;
+    windMeter.style.width = `${pressure}%`;
+    chargeValue.textContent = `${Math.round(charge)}%`;
+    chargeMeter.style.width = `${charge}%`;
+    timerReadout.textContent = Math.max(0, timeLeft).toFixed(1);
+    windControl.classList.toggle("is-held", windHeld);
+    windControl.classList.toggle("is-strong", pressure >= 75);
+    pulseControl.classList.toggle("is-charged", pressure >= 30 && active);
+  }
+
+  function setWindHeld(held) {
+    if (!active || windHeld === held) return;
+    windHeld = held;
+    updateReadouts();
+  }
+
+  function showToast(message) {
+    sceneToast.textContent = message;
+    sceneToast.classList.add("show");
+    window.clearTimeout(toastTimeout);
+    toastTimeout = window.setTimeout(() => sceneToast.classList.remove("show"), 1400);
+  }
+
+  function pulseCore() {
+    if (!active) return;
+    if (pressure < 30) {
+      objectiveCopy.textContent = "Build more wind pressure before pulsing.";
+      showToast("MORE WIND REQUIRED");
+      return;
+    }
+    const boost = Math.min(12, 6 + pressure * 0.055);
+    charge = Math.min(100, charge + boost);
+    pressure = Math.max(0, pressure - 27);
+    burst = 1;
+    objectiveCopy.textContent = "Aether pulse received. Keep the rotor turning.";
+    showToast(`CORE PULSE +${Math.round(boost)}%`);
+    updateReadouts();
+    if (charge >= 100) finishRun(true);
+  }
+
+  function finishRun(won) {
+    setWindHeld(false);
+    active = false;
+    windControl.disabled = true;
+    pulseControl.disabled = true;
+    objectiveCopy.textContent = won
+      ? "The aether heart is awake. The sculpture sings."
+      : "Nightfall. Return to the garage and try again.";
+    showToast(won ? "ENGINE AWAKENED" : "THE WIND HAS GONE");
+  }
+
+  function startRun() {
+    selectedLevel = LEVELS[selectedLevel] ? selectedLevel : "standard";
+    active = true;
+    windHeld = false;
+    pressure = 18;
+    charge = 0;
+    timeLeft = LEVELS[selectedLevel].seconds;
+    rotorAngle = 0;
+    burst = 0;
+    lastFrame = 0;
+    mainMenu.hidden = true;
+    gameView.hidden = false;
+    sceneLevel.textContent = LEVELS[selectedLevel].label;
+    objectiveCopy.textContent = "Gather the wind. Awaken the engine.";
+    windControl.disabled = false;
+    pulseControl.disabled = false;
+    resizeCanvas();
+    updateReadouts();
+    canvas.focus({ preventScroll: true });
+    requestAnimationFrame(gameLoop);
+  }
+
   function returnToMenu() {
-    running = false;
-    throttleHeld = false;
-    throttleButton.classList.remove("is-held");
-    throttleButton.disabled = true;
-    shiftButton.disabled = true;
-    startButton.disabled = false;
-    startButton.querySelector("span:first-child").textContent = "START ENGINE";
+    active = false;
+    windHeld = false;
+    windControl.classList.remove("is-held");
     mainMenu.hidden = false;
     gameView.hidden = true;
+    windControl.disabled = false;
+    pulseControl.disabled = false;
     showMenuInfo("home");
     menuButtons.forEach((button) => button.classList.toggle("selected", button.dataset.menuAction === "play"));
   }
 
-  function pointAt(progress, radius) {
-    const angle = (135 + progress * 270) * Math.PI / 180;
-    return { x: 160 + Math.cos(angle) * radius, y: 169 + Math.sin(angle) * radius };
+  function resizeCanvas() {
+    const bounds = canvas.getBoundingClientRect();
+    width = Math.max(1, bounds.width);
+    height = Math.max(1, bounds.height);
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    particles = Array.from({ length: Math.max(46, Math.round(width * height / 16500)) }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      size: .7 + Math.random() * 1.7,
+      phase: Math.random() * Math.PI * 2,
+      speed: .18 + Math.random() * .75
+    }));
   }
 
-  function arcPath(start, end, radius) {
-    const a = pointAt(start, radius);
-    const b = pointAt(end, radius);
-    const largeArc = end - start > 0.5 ? 1 : 0;
-    return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${radius} ${radius} 0 ${largeArc} 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+  function drawBackground(now, reducedMotion) {
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#111718");
+    sky.addColorStop(.48, "#262523");
+    sky.addColorStop(1, "#574633");
+    context.fillStyle = sky;
+    context.fillRect(0, 0, width, height);
+
+    const horizon = context.createRadialGradient(width * .51, height * .54, 4, width * .51, height * .54, height * .62);
+    horizon.addColorStop(0, "#c08b492d");
+    horizon.addColorStop(.32, "#5d75552b");
+    horizon.addColorStop(1, "#10171800");
+    context.fillStyle = horizon;
+    context.fillRect(0, 0, width, height);
+
+    const skyTime = reducedMotion ? 0 : now * .00015;
+    for (let i = 0; i < 54; i += 1) {
+      const x = ((i * 193.7) % width + Math.sin(skyTime + i) * 5 + width) % width;
+      const y = (i * 83.3) % (height * .56);
+      context.globalAlpha = .15 + (Math.sin(skyTime * 2 + i * 7) + 1) * .17;
+      context.fillStyle = i % 4 === 0 ? "#e5c27b" : "#b8c5b4";
+      context.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
+    }
+    context.globalAlpha = 1;
+
+    context.fillStyle = "#141817";
+    context.beginPath();
+    context.moveTo(0, height * .67);
+    for (let x = 0; x <= width + 60; x += 60) {
+      const buildingHeight = height * (.08 + ((Math.sin(x * .031) + 1) * .025));
+      context.lineTo(x, height * .67 - buildingHeight);
+      context.lineTo(x + 24, height * .67 - buildingHeight);
+      context.lineTo(x + 24, height * .67);
+    }
+    context.lineTo(width, height * .72);
+    context.lineTo(0, height * .72);
+    context.closePath();
+    context.fill();
+
+    const ground = context.createLinearGradient(0, height * .69, 0, height);
+    ground.addColorStop(0, "#24231e");
+    ground.addColorStop(1, "#121615");
+    context.fillStyle = ground;
+    context.fillRect(0, height * .69, width, height * .31);
+    context.strokeStyle = "#d1a85b12";
+    context.lineWidth = 1;
+    for (let i = -7; i <= 7; i += 1) {
+      context.beginPath();
+      context.moveTo(width * .5 + i * 22, height);
+      context.lineTo(width * .5 + i * 7, height * .68);
+      context.stroke();
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const y = height * (.73 + i * i * .011);
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(width, y);
+      context.stroke();
+    }
   }
 
-  function drawGauge() {
-    gaugeArcs.innerHTML = [
-      [0, GREEN_START, "#465052"],
-      [GREEN_START, GREEN_END, "#cbf76a"],
-      [GREEN_END, 0.94, "#f0b955"],
-      [0.94, 1, "#ff6f5e"]
-    ].map(([start, end, color]) => `<path class="gauge-segment" d="${arcPath(start, end, 130)}" stroke="${color}"></path>`).join("");
+  function drawWind(now, reducedMotion, accent) {
+    const movement = reducedMotion ? 0 : now * .00028;
+    const flow = pressure / 100;
+    for (let lane = 0; lane < 11; lane += 1) {
+      const y = height * (.25 + lane * .049);
+      const drift = ((movement * (22 + lane * 3)) % (width + 120));
+      context.beginPath();
+      context.moveTo(-70 + drift, y);
+      context.bezierCurveTo(width * .27, y - 36 - flow * 30, width * .5, y + 38 + flow * 25, width * .74, y - 8);
+      context.bezierCurveTo(width * .87, y - 35, width + 80, y + 18, width + 80, y + 2);
+      context.strokeStyle = lane % 3 === 0 ? `${accent}30` : "#8bc5b52a";
+      context.lineWidth = lane % 3 === 0 ? 1.35 : .7;
+      context.stroke();
+    }
 
-    gaugeTicks.innerHTML = Array.from({ length: 17 }, (_, index) => {
-      const progress = index / 16;
-      const outer = pointAt(progress, 116);
-      const inner = pointAt(progress, index % 4 === 0 ? 105 : 109);
-      return `<line x1="${outer.x.toFixed(2)}" y1="${outer.y.toFixed(2)}" x2="${inner.x.toFixed(2)}" y2="${inner.y.toFixed(2)}" stroke="${index >= 15 ? "#ff6f5e" : "#7c8989"}" stroke-width="${index % 4 === 0 ? 1.5 : 1}" opacity="${index % 4 === 0 ? .8 : .45}"></line>`;
-    }).join("");
-  }
-
-  function setThrottle(active) {
-    if (!running || throttleHeld === active) return;
-    throttleHeld = active;
-    throttleButton.classList.toggle("is-held", active);
-  }
-
-  function render() {
-    const progress = Math.max(0, Math.min(1, rpm / MAX_RPM));
-    needle.style.transform = `rotate(${-135 + progress * 270}deg)`;
-    rpmReadout.textContent = (rpm / 1000).toFixed(1);
-    speedReadout.textContent = String(Math.round(gear * 35 + progress * 35)).padStart(2, "0");
-    gearReadout.textContent = gear ? String(gear) : "N";
-    timerReadout.innerHTML = `${Math.max(0, timeLeft).toFixed(1).split(".")[0]}<span>.${Math.max(0, timeLeft).toFixed(1).split(".")[1]}</span>`;
-    timerReadout.classList.toggle("urgent", timeLeft <= 8 && running);
-    gearSteps.forEach((step, index) => {
-      step.classList.toggle("complete", index < gear);
-      step.classList.toggle("active", index === gear && running);
-    });
-
-    const inWindow = progress >= GREEN_START && progress <= GREEN_END;
-    shiftButton.classList.toggle("is-ready", inWindow && running);
-    shiftWindow.classList.toggle("ready", inWindow && running);
-  }
-
-  function showToast(text) {
-    toast.textContent = text;
-    toast.classList.add("show");
-    window.clearTimeout(toastTimeout);
-    toastTimeout = window.setTimeout(() => toast.classList.remove("show"), 1300);
-  }
-
-  function endRun(won, message) {
-    setThrottle(false);
-    running = false;
-    throttleButton.disabled = true;
-    shiftButton.disabled = true;
-    startButton.disabled = false;
-    startButton.querySelector("span:first-child").textContent = won ? "RUN AGAIN" : "TRY AGAIN";
-    runState.classList.remove("live");
-    runState.innerHTML = `<span></span> ${won ? "FINISHED" : "TIME UP"}`;
-    messageLine.textContent = message;
-    if (won) {
-      const best = Number(localStorage.getItem("kineticBest") || 0);
-      if (score > best) {
-        localStorage.setItem("kineticBest", String(score));
-        bestReadout.textContent = `${score} PTS`;
-        showToast("NEW PERSONAL BEST");
+    particles.forEach((particle) => {
+      if (!reducedMotion) {
+        particle.x += particle.speed * (18 + pressure * .42);
+        particle.y += Math.sin(movement * 110 + particle.phase) * .19;
+        if (particle.x > width + 3) {
+          particle.x = -3;
+          particle.y = Math.random() * height * .76;
+        }
       }
-    }
-    render();
+      const glow = .18 + (Math.sin(now * .001 + particle.phase) + 1) * .2;
+      context.globalAlpha = reducedMotion ? .3 : glow;
+      context.fillStyle = particle.phase % 2 > 1 ? accent : "#a8d7c6";
+      context.beginPath();
+      context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      context.fill();
+    });
+    context.globalAlpha = 1;
   }
 
-  function startRun() {
-    running = true;
-    throttleHeld = false;
-    rpm = 800;
-    gear = 0;
-    runSeconds = LEVELS[selectedLevel].seconds;
-    timeLeft = runSeconds;
-    score = 0;
-    lastFrame = 0;
-    mainMenu.hidden = true;
-    gameView.hidden = false;
-    throttleButton.disabled = false;
-    shiftButton.disabled = false;
-    startButton.disabled = true;
-    startButton.querySelector("span:first-child").textContent = "ENGINE RUNNING";
-    runState.classList.add("live");
-    runState.innerHTML = "<span></span> LIVE";
-    messageLine.textContent = "Build revs, then shift in the green.";
-    requestAnimationFrame(gameLoop);
-    render();
+  function drawGear(x, y, radius, teeth, rotation, accent) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(rotation);
+    context.beginPath();
+    for (let i = 0; i < teeth * 4; i += 1) {
+      const angle = (i / (teeth * 4)) * Math.PI * 2;
+      const step = i % 4;
+      const toothRadius = step === 1 || step === 2 ? radius : radius * .9;
+      const px = Math.cos(angle) * toothRadius;
+      const py = Math.sin(angle) * toothRadius;
+      if (i === 0) context.moveTo(px, py);
+      else context.lineTo(px, py);
+    }
+    context.closePath();
+    context.fillStyle = "#201b14";
+    context.strokeStyle = accent;
+    context.lineWidth = 2.2;
+    context.fill();
+    context.stroke();
+    context.beginPath();
+    context.arc(0, 0, radius * .79, 0, Math.PI * 2);
+    context.strokeStyle = `${accent}88`;
+    context.lineWidth = 1;
+    context.stroke();
+    for (let i = 0; i < teeth; i += 1) {
+      const angle = (i / teeth) * Math.PI * 2;
+      context.beginPath();
+      context.arc(Math.cos(angle) * radius * .67, Math.sin(angle) * radius * .67, Math.max(1.3, radius * .018), 0, Math.PI * 2);
+      context.fillStyle = i % 2 ? "#715735" : accent;
+      context.fill();
+    }
+    context.restore();
   }
 
-  function shiftUp() {
-    if (!running) return;
-    const progress = rpm / MAX_RPM;
-    if (progress < GREEN_START) {
-      messageLine.textContent = "Too early — build more revs.";
-      showToast("TOO EARLY");
-      return;
+  function drawMachine(now, reducedMotion, accent) {
+    const scale = Math.min(width * .255, height * .255);
+    const radius = Math.max(72, scale);
+    const cx = width * .51;
+    const cy = height * .54;
+    const rotorY = cy - radius * 1.38;
+    const motion = reducedMotion ? 0 : rotorAngle;
+    const glow = context.createRadialGradient(cx, cy, 2, cx, cy, radius * (1.7 + charge / 240));
+    glow.addColorStop(0, `rgba(226, 176, 82, ${.12 + charge / 420})`);
+    glow.addColorStop(.45, "#70c3ae16");
+    glow.addColorStop(1, "#70c3ae00");
+    context.fillStyle = glow;
+    context.fillRect(cx - radius * 2, cy - radius * 2, radius * 4, radius * 4);
+
+    context.strokeStyle = "#8b693c";
+    context.lineWidth = 7;
+    context.beginPath();
+    context.moveTo(cx - radius * .72, cy + radius * .5);
+    context.lineTo(cx - radius * 1.02, cy + radius * 1.25);
+    context.lineTo(cx + radius * 1.02, cy + radius * 1.25);
+    context.lineTo(cx + radius * .72, cy + radius * .5);
+    context.stroke();
+    context.strokeStyle = "#d0a65e";
+    context.lineWidth = 1.4;
+    context.beginPath();
+    context.moveTo(cx - radius * .68, cy + radius * .55);
+    context.lineTo(cx - radius * .95, cy + radius * 1.2);
+    context.moveTo(cx + radius * .68, cy + radius * .55);
+    context.lineTo(cx + radius * .95, cy + radius * 1.2);
+    context.stroke();
+
+    drawGear(cx, cy, radius, 28, -motion * .35, accent);
+    drawGear(cx, cy, radius * .55, 20, motion * .64, "#81b9a2");
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(motion * .22);
+    context.strokeStyle = "#d0a65e";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(0, 0, radius * .88, 0, Math.PI * 2);
+    context.stroke();
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i / 8) * Math.PI * 2;
+      context.beginPath();
+      context.moveTo(Math.cos(angle) * radius * .55, Math.sin(angle) * radius * .55);
+      context.lineTo(Math.cos(angle) * radius * .86, Math.sin(angle) * radius * .86);
+      context.stroke();
     }
-    if (progress > GREEN_END) {
-      rpm = Math.max(1200, rpm - 1900);
-      timeLeft = Math.max(0, timeLeft - 1.5);
-      messageLine.textContent = "Late shift — momentum lost.";
-      showToast("LATE SHIFT · -1.5 SEC");
-      render();
-      return;
+    context.restore();
+
+    context.save();
+    context.translate(cx, rotorY);
+    context.rotate(reducedMotion ? .12 : rotorAngle * 1.25);
+    for (let i = 0; i < 4; i += 1) {
+      context.save();
+      context.rotate((i * Math.PI) / 2);
+      const blade = context.createLinearGradient(-radius * .2, 0, radius * .2, -radius * .95);
+      blade.addColorStop(0, "#95653a");
+      blade.addColorStop(.5, accent);
+      blade.addColorStop(1, "#526b62");
+      context.beginPath();
+      context.moveTo(-radius * .09, -radius * .12);
+      context.bezierCurveTo(-radius * .12, -radius * .4, -radius * .31, -radius * .74, -radius * .06, -radius * .99);
+      context.bezierCurveTo(radius * .11, -radius * .74, radius * .18, -radius * .4, radius * .09, -radius * .12);
+      context.closePath();
+      context.fillStyle = blade;
+      context.strokeStyle = "#e3c37e";
+      context.lineWidth = 1.6;
+      context.fill();
+      context.stroke();
+      context.beginPath();
+      context.moveTo(0, -radius * .2);
+      context.lineTo(0, -radius * .8);
+      context.strokeStyle = "#ffe1a36b";
+      context.lineWidth = 1;
+      context.stroke();
+      context.restore();
+    }
+    context.beginPath();
+    context.arc(0, 0, radius * .17, 0, Math.PI * 2);
+    context.fillStyle = "#282116";
+    context.strokeStyle = accent;
+    context.lineWidth = 3;
+    context.fill();
+    context.stroke();
+    context.restore();
+
+    const coreRadius = radius * (.26 + charge / 650);
+    const coreGlow = context.createRadialGradient(cx, cy, 1, cx, cy, coreRadius * 2.7);
+    coreGlow.addColorStop(0, `rgba(255, 232, 161, ${.48 + charge / 150})`);
+    coreGlow.addColorStop(.22, `rgba(231, 160, 68, ${.28 + charge / 160})`);
+    coreGlow.addColorStop(.62, "#72d3bc38");
+    coreGlow.addColorStop(1, "#70c3ae00");
+    context.fillStyle = coreGlow;
+    context.beginPath();
+    context.arc(cx, cy, coreRadius * 2.7, 0, Math.PI * 2);
+    context.fill();
+    context.beginPath();
+    context.arc(cx, cy, coreRadius, 0, Math.PI * 2);
+    const core = context.createRadialGradient(cx - coreRadius * .25, cy - coreRadius * .3, 1, cx, cy, coreRadius);
+    core.addColorStop(0, "#fff5c3");
+    core.addColorStop(.25, charge > 45 ? "#ffdc80" : "#cda963");
+    core.addColorStop(1, "#72502d");
+    context.fillStyle = core;
+    context.strokeStyle = "#f3ce83";
+    context.lineWidth = 2;
+    context.fill();
+    context.stroke();
+
+    if (burst > 0) {
+      context.globalAlpha = burst;
+      context.strokeStyle = accent;
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(cx, cy, radius * (.55 + (1 - burst) * .9), 0, Math.PI * 2);
+      context.stroke();
+      context.globalAlpha = 1;
     }
 
-    const timing = 1 - Math.abs(progress - 0.78) / 0.10;
-    score += Math.round(500 + timing * 500);
-    gear += 1;
-    rpm = Math.max(2600, rpm * 0.57);
-    messageLine.textContent = timing > 0.78 ? "Perfect shift — keep it rolling!" : "Clean shift — next gear.";
-    showToast(timing > 0.78 ? "PERFECT SHIFT" : "CLEAN SHIFT");
-
-    if (gear >= 5) {
-      endRun(true, `Fifth gear reached · ${score} points.`);
-      return;
+    context.fillStyle = "#241d14";
+    context.strokeStyle = accent;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.roundRect(cx - radius * 1.15, cy + radius * 1.22, radius * 2.3, radius * .18, radius * .035);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#c69b57";
+    for (let i = 0; i < 9; i += 1) {
+      context.beginPath();
+      context.arc(cx - radius * .98 + i * radius * .245, cy + radius * 1.31, radius * .025, 0, Math.PI * 2);
+      context.fill();
     }
-    render();
+
+    const nameSize = Math.max(9, Math.min(12, radius * .075));
+    context.font = `500 ${nameSize}px "DM Mono", Consolas, monospace`;
+    context.textAlign = "center";
+    context.fillStyle = "#c8ac76";
+    context.fillText("A E T H E R   /   0 4", cx, cy + radius * 1.58);
+  }
+
+  function drawScene(now) {
+    const reducedMotion = document.body.classList.contains("reduce-motion");
+    const accent = getComputedStyle(document.body).getPropertyValue("--brass").trim() || "#d7ae69";
+    drawBackground(now, reducedMotion);
+    drawWind(now, reducedMotion, accent);
+    drawMachine(now, reducedMotion, accent);
   }
 
   function gameLoop(timestamp) {
-    if (!running) return;
-    const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
+    if (!active) return;
+    const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : 0;
     lastFrame = timestamp;
     timeLeft -= delta;
 
-    if (throttleHeld) {
-      rpm += 3900 * delta;
+    if (windHeld) {
+      pressure = Math.min(100, pressure + delta * 39);
+      charge = Math.min(100, charge + delta * (1.8 + pressure * .052));
+      rotorAngle += delta * (1.3 + pressure / 42);
     } else {
-      rpm -= (rpm > 0 ? 1750 : 0) * delta;
+      pressure = Math.max(0, pressure - delta * 8);
+      rotorAngle += delta * (.12 + pressure / 220);
     }
+    burst = Math.max(0, burst - delta * 1.45);
+    updateReadouts();
+    drawScene(timestamp);
 
-    if (rpm >= MAX_RPM) {
-      rpm = 4200;
-      timeLeft -= 1.2;
-      messageLine.textContent = "Redline! You lost momentum.";
-      showToast("REDLINE · -1.2 SEC");
+    if (charge >= 100) {
+      charge = 100;
+      updateReadouts();
+      finishRun(true);
+      drawScene(timestamp);
+      return;
     }
-    rpm = Math.max(0, rpm);
-    render();
-
     if (timeLeft <= 0) {
-      endRun(false, `You reached gear ${gear || "N"} · ${score} points. Give it another run.`);
+      timeLeft = 0;
+      updateReadouts();
+      finishRun(false);
+      drawScene(timestamp);
       return;
     }
     requestAnimationFrame(gameLoop);
   }
 
-  throttleButton.addEventListener("pointerdown", (event) => {
+  windControl.addEventListener("pointerdown", (event) => {
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
-    throttleButton.setPointerCapture(event.pointerId);
-    setThrottle(true);
+    windControl.setPointerCapture(event.pointerId);
+    setWindHeld(true);
   });
-  throttleButton.addEventListener("pointerup", () => setThrottle(false));
-  throttleButton.addEventListener("pointercancel", () => setThrottle(false));
-  throttleButton.addEventListener("lostpointercapture", () => setThrottle(false));
-  shiftButton.addEventListener("click", shiftUp);
-  startButton.addEventListener("click", startRun);
+  windControl.addEventListener("pointerup", () => setWindHeld(false));
+  windControl.addEventListener("pointercancel", () => setWindHeld(false));
+  windControl.addEventListener("lostpointercapture", () => setWindHeld(false));
+  pulseControl.addEventListener("click", pulseCore);
   backMenuButton.addEventListener("click", returnToMenu);
 
   menuButtons.forEach((button) => {
@@ -318,27 +554,25 @@
   });
 
   window.addEventListener("keydown", (event) => {
-    if (["ArrowUp", " "].includes(event.key)) event.preventDefault();
-    if (event.repeat) return;
-    if (event.key.toLowerCase() === "w" || event.key === "ArrowUp") setThrottle(true);
-    if (event.key === " " || event.key === "Enter") {
-      if (!running && document.activeElement === startButton) return;
-      shiftUp();
+    if (!active) return;
+    if (event.key.toLowerCase() === "w" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!event.repeat) setWindHeld(true);
+    }
+    if (event.key === " " && !event.repeat) {
+      event.preventDefault();
+      pulseCore();
     }
   });
   window.addEventListener("keyup", (event) => {
-    if (event.key.toLowerCase() === "w" || event.key === "ArrowUp") setThrottle(false);
+    if (event.key.toLowerCase() === "w" || event.key === "ArrowUp") setWindHeld(false);
   });
-  window.addEventListener("blur", () => setThrottle(false));
+  window.addEventListener("blur", () => setWindHeld(false));
+  window.addEventListener("resize", resizeCanvas);
 
   const savedAccent = localStorage.getItem("kineticAccent") || "brass";
   setAccent(savedAccent);
   if (localStorage.getItem("kineticReduceMotion") === "true") document.body.classList.add("reduce-motion");
-  const savedBest = Number(localStorage.getItem("kineticBest") || 0);
-  if (savedBest) bestReadout.textContent = `${savedBest} PTS`;
-  throttleButton.disabled = true;
-  shiftButton.disabled = true;
   showMenuInfo("home");
-  drawGauge();
-  render();
+  resizeCanvas();
 })();

@@ -24,7 +24,7 @@
           <p class="eyebrow"><span class="eyebrow-rule"></span> AETHER DRIVE SYSTEMS PRESENTS</p>
           <h1 class="menu-title">KINETIC<br><span>TACHOMETER</span></h1>
           <p class="menu-tagline">Master the machine.<br><em>Own the redline.</em></p>
-          <p class="menu-description">A test of nerve, timing, and finely tuned brass. Take your place at the wheel.</p>
+          <p class="menu-description">A test of nerve, timing, and finely tuned brass. Bring the great engine to life.</p>
 
           <nav class="menu-nav" aria-label="Main menu options">
             <button class="menu-button selected" type="button" data-menu-action="play"><span class="menu-icon" aria-hidden="true">↗</span><span>Play</span><span class="menu-arrow" aria-hidden="true">⟶</span></button>
@@ -71,121 +71,69 @@
           <div class="menu-info" id="menu-info" aria-live="polite">
             <p class="info-kicker">YOUR MACHINE AWAITS</p>
             <p class="info-title">Five gears.<br>One perfect run.</p>
-            <p class="info-copy">Catch the green band. Shift clean. Leave the redline behind.</p>
+            <p class="info-copy">Catch the wind. Feed the heart of the machine. Let the whole sculpture sing.</p>
           </div>
           <div class="art-footer"><span>BRASS / STEAM / SPEED</span><span>51° 30' N — THE MOTOR CITY</span></div>
         </div>
       </section>
 
       <section class="game-view" id="game-view" hidden aria-label="Kinetic Tachometer game">
-      <header class="topbar game-topbar">
-        <a class="brand" href="#" aria-label="Kinetic Tachometer">
-          <span class="brand-mark" aria-hidden="true">K</span>
-          <span>KINETIC<span class="brand-light"> / TACHOMETER</span></span>
-        </a>
-        <button class="back-menu" id="back-menu" type="button">← MAIN MENU</button>
-      </header>
-      <section class="game-layout" aria-label="Race dashboard">
-        <div class="instrument-panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">THE REDLINE RUN</p>
-              <h1>Find your <span>shift.</span></h1>
-            </div>
-            <div class="run-state" id="run-state"><span></span> READY</div>
+        <canvas id="wind-canvas" aria-label="A brass kinetic sculpture turns in the wind and gathers energy." tabindex="0"></canvas>
+        <div class="scene-vignette" aria-hidden="true"></div>
+        <div class="scene-hud">
+          <header class="scene-topbar">
+            <div class="scene-brand"><span class="scene-brand-mark">K</span><span>AETHER<span> / KINETIC WORKS</span></span></div>
+            <div class="scene-top-status"><i></i> FIELD ENGINE No. 04 <span>·</span> <b id="scene-level">STANDARD</b></div>
+            <button class="back-menu scene-menu-button" id="back-menu" type="button">← GARAGE</button>
+          </header>
+
+          <div class="scene-title">
+            <p>WIND-DRIVEN KINETIC SCULPTURE</p>
+            <h1>The <em>Aether</em><br>Engine</h1>
           </div>
 
-          <div class="dashboard">
-            <div class="gauge-wrap">
-              <div class="gauge-label">ENGINE SPEED <span>× 1000 RPM</span></div>
-              <svg class="tachometer" viewBox="0 0 320 300" role="img" aria-labelledby="gauge-title gauge-description">
-                <title id="gauge-title">Engine tachometer</title>
-                <desc id="gauge-description">The needle shows engine speed. Shift while it is in the green zone.</desc>
-                <path class="gauge-track" d="M 69 251 A 130 130 0 1 1 251 251"></path>
-                <g id="gauge-arcs"></g>
-                <g id="gauge-ticks"></g>
-                <text class="gauge-number" x="55" y="221">0</text>
-                <text class="gauge-number" x="69" y="118">2</text>
-                <text class="gauge-number" x="160" y="64">4</text>
-                <text class="gauge-number" x="251" y="118">6</text>
-                <text class="gauge-number" x="265" y="221">8</text>
-                <text class="gauge-unit" x="160" y="192">RPM</text>
-                <line id="needle" class="needle" x1="160" y1="169" x2="160" y2="68"></line>
-                <circle class="needle-hub" cx="160" cy="169" r="10"></circle>
-                <text class="gauge-readout" id="rpm-readout" x="160" y="226">0.0</text>
-              </svg>
-              <div class="redline-caption"><span class="redline-key"></span> REDLINE <strong>8,000</strong></div>
+          <aside class="scene-readouts" aria-label="Engine status">
+            <div class="scene-readout">
+              <div class="readout-label"><span>WIND PRESSURE</span><b id="wind-value">00%</b></div>
+              <div class="meter-track"><span id="wind-meter"></span></div>
+              <small>ATMOSPHERIC FLOW</small>
             </div>
-
-            <div class="telemetry">
-              <div class="speed-block">
-                <p class="metric-label">GROUND SPEED <span>KM/H</span></p>
-                <div class="speed-value"><span id="speed-readout">00</span><small>KM/H</small></div>
-              </div>
-
-              <div class="gear-block">
-                <p class="metric-label">TRANSMISSION</p>
-                <div class="gear-display" id="gear-readout" aria-label="Current gear">N</div>
-                <div class="gear-track" id="gear-track" aria-label="Gear progress">
-                  <span class="gear-step active">1</span><span class="gear-step">2</span><span class="gear-step">3</span><span class="gear-step">4</span><span class="gear-step">5</span>
-                </div>
-              </div>
-
-              <div class="timer-block">
-                <p class="metric-label">TIME REMAINING</p>
-                <div class="timer-value" id="timer-readout">35<span>.0</span></div>
-              </div>
-
-              <div class="shift-window">
-                <span class="window-icon" aria-hidden="true">↗</span>
-                <p><strong>SHIFT WINDOW</strong><br>Wait for the needle to hit green.</p>
-              </div>
+            <div class="scene-readout">
+              <div class="readout-label"><span>CORE CHARGE</span><b id="charge-value">00%</b></div>
+              <div class="meter-track charge-track"><span id="charge-meter"></span></div>
+              <small>AMBER LUMEN RESERVE</small>
             </div>
+            <div class="scene-readout scene-clock">
+              <div class="readout-label"><span>TIME TO DUSK</span><b id="scene-timer">35.0</b></div>
+              <small>CHARGE THE HEART BEFORE NIGHTFALL</small>
+            </div>
+          </aside>
+
+          <div class="scene-objective" id="scene-objective" aria-live="polite">
+            <span class="objective-spark">✳</span>
+            <span id="objective-copy">Gather the wind. Awaken the engine.</span>
           </div>
 
-          <div class="controls">
-            <button class="control-button throttle-button" id="throttle-button" type="button" aria-label="Hold to accelerate">
-              <span class="button-icon" aria-hidden="true">↑</span>
-              <span class="button-copy"><strong>THROTTLE</strong><small>HOLD <kbd>W</kbd> OR <kbd>↑</kbd></small></span>
-              <span class="hold-indicator" aria-hidden="true"></span>
+          <section class="scene-console" aria-label="Wind engine controls">
+            <div class="console-copy">
+              <p>OPERATOR CONTROLS</p>
+              <strong>Feed the machine.</strong>
+              <small>Hold to catch the wind; pulse the core to amplify its charge.</small>
+            </div>
+            <button class="scene-control wind-control" id="wind-control" type="button">
+              <span class="control-glyph" aria-hidden="true">↗</span>
+              <span><b>CATCH THE WIND</b><small>HOLD <kbd>W</kbd> / <kbd>↑</kbd></small></span>
+              <i class="control-led"></i>
             </button>
-            <button class="control-button shift-button" id="shift-button" type="button" aria-label="Shift up">
-              <span class="button-icon" aria-hidden="true">⇧</span>
-              <span class="button-copy"><strong>SHIFT UP</strong><small>PRESS <kbd>SPACE</kbd> OR <kbd>ENTER</kbd></small></span>
-              <span class="shift-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+            <button class="scene-control pulse-control" id="pulse-control" type="button">
+              <span class="control-glyph" aria-hidden="true">✳</span>
+              <span><b>PULSE THE CORE</b><small>PRESS <kbd>SPACE</kbd></small></span>
+              <i class="control-led"></i>
             </button>
-          </div>
-
-          <footer class="panel-footer">
-            <span>FIVE GEARS. ONE CLEAN RUN.</span>
-            <span id="message-line" aria-live="polite">Hold throttle to build revs.</span>
-          </footer>
+          </section>
+          <p class="scene-footer"><span>BRASS / STEAM / AETHER</span><span>THE WIND IS YOURS TO COMMAND</span></p>
         </div>
-
-        <aside class="side-panel">
-          <div class="side-top">
-            <p class="eyebrow">QUICK BRIEF</p>
-            <h2>Drive the<br>green band.</h2>
-            <p class="brief-copy">Build RPM with the throttle. Shift at the right moment to keep your momentum and reach fifth gear before the clock runs out.</p>
-          </div>
-
-          <div class="how-to">
-            <div class="how-row"><span class="how-number">01</span><span>Hold throttle to climb the tachometer.</span></div>
-            <div class="how-row"><span class="how-number">02</span><span>Shift inside the <b>green window</b> for a clean launch.</span></div>
-            <div class="how-row"><span class="how-number">03</span><span>Hit the redline and you'll lose momentum.</span></div>
-          </div>
-
-          <div class="best-run">
-            <div><p class="metric-label">PERSONAL BEST</p><p class="best-value" id="best-readout">—</p></div>
-            <span class="trophy" aria-hidden="true">✳</span>
-          </div>
-
-          <button class="start-button" id="start-button" type="button">
-            <span>START ENGINE</span><span aria-hidden="true">↗</span>
-          </button>
-          <p class="side-footnote">NO DOWNLOAD · JUST GOOD TIMING</p>
-        </aside>
-      </section>
+        <div class="scene-toast" id="scene-toast" role="status" aria-live="polite"></div>
       </section>
 
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
