@@ -57,6 +57,8 @@
   const RPM_REDLINE = 70;
   const RPM_TRIM_STEP = 5;
   const RPM_TRIM_LIMIT = 50;
+  const RPM_TRIM_REPEAT_DELAY = 300;
+  const RPM_TRIM_REPEAT_INTERVAL = 140;
   const canvas = document.querySelector("#wind-canvas");
   const context = canvas.getContext("2d");
   const mainMenu = document.querySelector("#main-menu");
@@ -67,7 +69,6 @@
   const windControl = document.querySelector("#wind-control");
   const brakeControl = document.querySelector("#brake-control");
   const pulseControl = document.querySelector("#pulse-control");
-  const flywheelGauges = document.querySelector(".flywheel-gauges");
   const alignmentStatus = document.querySelector("#alignment-status");
   const alignmentReadout = document.querySelector(".alignment-readout");
   const alignmentPips = [...document.querySelectorAll(".alignment-pips i")];
@@ -126,6 +127,10 @@
   let active = false;
   let windHeld = false;
   let brakeHeld = false;
+  const heldTrimInputs = new Map();
+  const heldTrimKeys = new Set();
+  const heldTrimPointers = new Map();
+  const heldTrimButtons = new Set();
   let pressure = 18;
   let charge = 0;
   let brassFlywheelSpeed = 0;
@@ -173,7 +178,7 @@
         <ol class="howto-list">
           <li><b>01</b><span>Choose <strong>Level 1</strong> for the guided workshop; complete it to open the <strong>Level 2 finale</strong>.</span></li>
           <li><b>02</b><span>Hold <strong>W</strong> / <strong>↑</strong> or <strong>Catch Wind</strong> to accelerate. Hold <strong>S</strong> / <strong>↓</strong> or <strong>Brake Shaft</strong> to reduce speed.</span></li>
-          <li><b>03</b><span>Align both gauges: each must stay in the <strong>30–60 RPM</strong> safe band. Trim with <strong>− / +</strong> (A/D brass, J/L patina).</span></li>
+          <li><b>03</b><span>Align both gauges: each must stay in the <strong>30–60 RPM</strong> safe band. Tap or hold <strong>− / +</strong> (A/D brass, J/L patina) to trim; holds repeat smoothly.</span></li>
           <li><b>04</b><span>Above <strong>70 RPM</strong> is redline and ends the run. Charge the core to 100 before time runs out; pulse with <strong>Space</strong>.</span></li>
           <li><b>05</b><span>In Levels 1 and 2, every fifth player action rotates gravity <strong>90° clockwise</strong>. The counterweights then load or assist the shaft as they turn, and the aether drift follows gravity. Holding a control counts once.</span></li>
           <li><b>06</b><span><strong>Level 2</strong> starts under pressure. A moving amber gust boosts the wheel it crosses; the orange stall front briefly drains momentum. Watch its path and the phase warning, then brake or trim as needed.</span></li>
@@ -216,7 +221,7 @@
     }
     consoleKicker.textContent = "OPERATOR CONTROLS";
     consoleHeading.textContent = "Shape the momentum.";
-    consoleInstruction.textContent = "W accelerates; S brakes. Align both dials in the 30–60 RPM band; + / − trims. Above 70 ends the run.";
+    consoleInstruction.textContent = "W accelerates; S brakes. Keep both dials in the 30–60 RPM band; hold + / − or A/D/J/L to trim. Above 70 ends the run.";
   }
 
   function setTutorialStep(step) {
@@ -399,18 +404,63 @@
     patinaFlywheelSpeed = patinaFlywheelRpm * (Math.PI * 2) / 60;
   }
 
-  function adjustFlywheel(side, delta) {
-    if (!active) return;
+  function adjustFlywheel(side, delta, countsAsAction = true) {
+    if (!active) return false;
     const currentTrim = side === "brass" ? brassFlywheelTrim : patinaFlywheelTrim;
     const nextTrim = Math.max(-RPM_TRIM_LIMIT, Math.min(RPM_TRIM_LIMIT, currentTrim + delta));
+    if (nextTrim === currentTrim) return false;
     if (side === "brass") brassFlywheelTrim = nextTrim;
     else patinaFlywheelTrim = nextTrim;
-    const gravityShifted = registerPlayerAction();
+    const gravityShifted = countsAsAction && registerPlayerAction();
     updateReadouts();
     const label = side === "brass" ? "BRASS" : "PATINA";
-    showToast(gravityShifted
-      ? `GRAVITY SHIFT — ${gravityVector.name} ${gravityVector.arrow}`
-      : `${label} TRIM ${nextTrim >= 0 ? "+" : ""}${nextTrim} RPM`);
+    if (countsAsAction) {
+      showToast(gravityShifted
+        ? `GRAVITY SHIFT — ${gravityVector.name} ${gravityVector.arrow}`
+        : `${label} TRIM ${nextTrim >= 0 ? "+" : ""}${nextTrim} RPM`);
+    }
+    return true;
+  }
+
+  function startHeldTrimInput(inputId, side, delta) {
+    if (!active || heldTrimInputs.has(inputId)) return;
+    for (const [heldId, input] of heldTrimInputs) {
+      if (heldId === inputId || input.side !== side) continue;
+      if (input.delta === delta) return;
+      stopHeldTrimInput(heldId);
+    }
+    if (!adjustFlywheel(side, delta)) return;
+    heldTrimInputs.set(inputId, {
+      side,
+      delta,
+      nextRepeatAt: performance.now() + RPM_TRIM_REPEAT_DELAY
+    });
+  }
+
+  function stopHeldTrimInput(inputId) {
+    heldTrimInputs.delete(inputId);
+  }
+
+  function clearHeldTrimInputs() {
+    const pointers = [...heldTrimPointers.entries()];
+    heldTrimInputs.clear();
+    heldTrimKeys.clear();
+    heldTrimPointers.clear();
+    heldTrimButtons.clear();
+    pointers.forEach(([pointerId, button]) => {
+      if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+    });
+  }
+
+  function updateHeldTrimInputs(timestamp) {
+    heldTrimInputs.forEach((input, inputId) => {
+      if (timestamp < input.nextRepeatAt) return;
+      if (!adjustFlywheel(input.side, input.delta, false)) {
+        stopHeldTrimInput(inputId);
+        return;
+      }
+      input.nextRepeatAt = timestamp + RPM_TRIM_REPEAT_INTERVAL;
+    });
   }
 
   function gaugeArcPath(start, end) {
@@ -492,6 +542,7 @@
   function finishRun(won, failureReason = "nightfall") {
     setWindHeld(false);
     setBrakeHeld(false);
+    clearHeldTrimInputs();
     active = false;
     windControl.disabled = true;
     brakeControl.disabled = true;
@@ -524,6 +575,7 @@
   }
 
   function startRun() {
+    clearHeldTrimInputs();
     selectedLevel = LEVELS[selectedLevel] ? selectedLevel : "standard";
     active = true;
     windHeld = false;
@@ -578,6 +630,7 @@
     active = false;
     windHeld = false;
     brakeHeld = false;
+    clearHeldTrimInputs();
     runResult.hidden = true;
     windControl.classList.remove("is-held");
     brakeControl.classList.remove("is-held");
@@ -1139,6 +1192,7 @@
 
   function gameLoop(timestamp) {
     if (!active) return;
+    updateHeldTrimInputs(timestamp);
     const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : 0;
     lastFrame = timestamp;
     if (timeLeft !== null) timeLeft -= delta;
@@ -1226,9 +1280,39 @@
   nextLevelButton.addEventListener("click", startNextLevel);
   retryRunButton.addEventListener("click", startRun);
   resultGarageButton.addEventListener("click", returnToMenu);
-  flywheelGauges.addEventListener("click", (event) => {
-    const control = event.target.closest("[data-wheel]");
-    if (control) adjustFlywheel(control.dataset.wheel, Number(control.dataset.adjust) * RPM_TRIM_STEP);
+  rpmGauges.forEach((gauge) => {
+    gauge.trimButtons.forEach((button) => {
+      const delta = Number(button.dataset.adjust) * RPM_TRIM_STEP;
+      button.addEventListener("keydown", (event) => {
+        const key = event.key.toLowerCase();
+        if (!active || (key !== "enter" && key !== " ")) return;
+        event.preventDefault();
+        if (event.repeat || heldTrimKeys.has(key)) return;
+        heldTrimKeys.add(key);
+        startHeldTrimInput(`key:${key}`, gauge.side, delta);
+      });
+      button.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || !active || heldTrimButtons.has(button)) return;
+        event.preventDefault();
+        heldTrimButtons.add(button);
+        heldTrimPointers.set(event.pointerId, button);
+        button.setPointerCapture(event.pointerId);
+        startHeldTrimInput(`pointer:${event.pointerId}`, gauge.side, delta);
+      });
+      const stopPointerTrim = (event) => {
+        const heldButton = heldTrimPointers.get(event.pointerId);
+        if (!heldButton) return;
+        heldTrimPointers.delete(event.pointerId);
+        heldTrimButtons.delete(heldButton);
+        stopHeldTrimInput(`pointer:${event.pointerId}`);
+      };
+      button.addEventListener("pointerup", stopPointerTrim);
+      button.addEventListener("pointercancel", stopPointerTrim);
+      button.addEventListener("lostpointercapture", stopPointerTrim);
+      button.addEventListener("click", (event) => {
+        if (event.detail === 0) adjustFlywheel(gauge.side, delta);
+      });
+    });
   });
   backMenuButton.addEventListener("click", returnToMenu);
 
@@ -1270,36 +1354,49 @@
 
   window.addEventListener("keydown", (event) => {
     if (!active) return;
+    const key = event.key.toLowerCase();
     const trimKey = {
       a: ["brass", -RPM_TRIM_STEP],
       d: ["brass", RPM_TRIM_STEP],
       j: ["patina", -RPM_TRIM_STEP],
       l: ["patina", RPM_TRIM_STEP]
-    }[event.key.toLowerCase()];
-    if (trimKey && !event.repeat) {
+    }[key];
+    if (trimKey) {
       event.preventDefault();
-      adjustFlywheel(trimKey[0], trimKey[1]);
+      if (event.repeat || heldTrimKeys.has(key)) return;
+      heldTrimKeys.add(key);
+      startHeldTrimInput(`key:${key}`, trimKey[0], trimKey[1]);
     }
-    if (event.key.toLowerCase() === "w" || event.key === "ArrowUp") {
+    if (key === "w" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!event.repeat) setWindHeld(true);
     }
-    if (event.key.toLowerCase() === "s" || event.key === "ArrowDown") {
+    if (key === "s" || event.key === "ArrowDown") {
       event.preventDefault();
       if (!event.repeat) setBrakeHeld(true);
     }
-    if (event.key === " " && !event.repeat) {
+    if (event.key === " " && !event.repeat && !(event.target instanceof Element && event.target.closest("button, a, input, select, textarea"))) {
       event.preventDefault();
       pulseCore();
     }
   });
   window.addEventListener("keyup", (event) => {
-    if (event.key.toLowerCase() === "w" || event.key === "ArrowUp") setWindHeld(false);
-    if (event.key.toLowerCase() === "s" || event.key === "ArrowDown") setBrakeHeld(false);
+    const key = event.key.toLowerCase();
+    if (heldTrimKeys.delete(key)) stopHeldTrimInput(`key:${key}`);
+    if (key === "w" || event.key === "ArrowUp") setWindHeld(false);
+    if (key === "s" || event.key === "ArrowDown") setBrakeHeld(false);
   });
   window.addEventListener("blur", () => {
     setWindHeld(false);
     setBrakeHeld(false);
+    clearHeldTrimInputs();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      setWindHeld(false);
+      setBrakeHeld(false);
+      clearHeldTrimInputs();
+    }
   });
   window.addEventListener("resize", resizeCanvas);
 

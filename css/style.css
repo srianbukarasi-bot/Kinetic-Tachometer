@@ -562,7 +562,7 @@ h2 { font-size: 32px; line-height: 1.04; font-weight: 500; }
 .rpm-limits b { font-weight: 500; }
 .rpm-limits .redline-limit { color: #ff8370; }
 .rpm-trim-controls { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 8px; pointer-events: auto; }
-.rpm-trim-controls button { width: 23px; height: 21px; display: grid; place-items: center; padding: 0; border: 1px solid #8e754e; border-radius: 3px; color: var(--brass); background: #201d17; font: 15px/1 var(--mono); cursor: pointer; transition: background .12s, border-color .12s, transform .12s; }
+.rpm-trim-controls button { width: 23px; height: 21px; display: grid; place-items: center; padding: 0; border: 1px solid #8e754e; border-radius: 3px; color: var(--brass); background: #201d17; font: 15px/1 var(--mono); cursor: pointer; touch-action: none; user-select: none; transition: background .12s, border-color .12s, transform .12s; }
 .rpm-trim-controls button:disabled { opacity: .45; cursor: default; }
 .rpm-trim-controls button:hover { border-color: var(--brass); background: #3a3020; }
 .rpm-trim-controls button:active { transform: translateY(1px); }
