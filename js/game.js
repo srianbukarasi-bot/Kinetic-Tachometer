@@ -163,6 +163,7 @@
   let rotorAngle = 0;
   let rotorSpeed = .12;
   let lastFrame = 0;
+  let gameFrameId = null;
   let burst = 0;
   let toastTimeout;
   let width = 0;
@@ -667,8 +668,7 @@
   }
 
   function updateFlywheelSpeeds(delta) {
-    const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
-    const driveRpm = rotorSpeed * 60 / (Math.PI * 2) * motionScale;
+    const driveRpm = rotorSpeed * 60 / (Math.PI * 2);
     const brassZone = getFinaleZoneStrength("brass");
     const patinaZone = getFinaleZoneStrength("patina");
     const brassSurge = LEVELS[selectedLevel].finale && windCyclePhase === "gust" ? 1 + brassZone * FINALE_ZONE_BOOST : 1;
@@ -691,8 +691,7 @@
   }
 
   function initializeFlywheelSpeeds() {
-    const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
-    const driveRpm = rotorSpeed * 60 / (Math.PI * 2) * motionScale;
+    const driveRpm = rotorSpeed * 60 / (Math.PI * 2);
     brassFlywheelRpm = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.brass + brassFlywheelTrim);
     patinaFlywheelRpm = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.patina + patinaFlywheelTrim);
     brassFlywheelSpeed = brassFlywheelRpm * (Math.PI * 2) / 60;
@@ -879,6 +878,10 @@
   }
 
   function startRun(levelId = selectedLevel) {
+    if (gameFrameId !== null) {
+      cancelAnimationFrame(gameFrameId);
+      gameFrameId = null;
+    }
     audioSystem.start();
     audioSystem.stopEffects();
     audioSystem.updateFlywheels(0, 0, false);
@@ -934,7 +937,7 @@
     resizeCanvas();
     updateReadouts();
     canvas.focus({ preventScroll: true });
-    requestAnimationFrame(gameLoop);
+    gameFrameId = requestAnimationFrame(gameLoop);
   }
 
   function restartCurrentLevel() {
@@ -944,6 +947,10 @@
 
   function returnToMenu() {
     active = false;
+    if (gameFrameId !== null) {
+      cancelAnimationFrame(gameFrameId);
+      gameFrameId = null;
+    }
     windHeld = false;
     brakeHeld = false;
     audioSystem.stopEffects();
@@ -1510,6 +1517,7 @@
   }
 
   function gameLoop(timestamp) {
+    gameFrameId = null;
     if (!active) return;
     updateHeldTrimInputs(timestamp);
     const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : 0;
@@ -1524,12 +1532,13 @@
       : isFinale
         ? windCyclePhase === "gust" ? FINALE_SURGE_BOOST : FINALE_LULL_BOOST
         : 1;
-    if (windHeld) {
+    const driveEngaged = windHeld && !brakeHeld;
+    if (driveEngaged) {
       pressure = Math.min(100, pressure + delta * 39 * windFactor);
     } else {
       pressure = Math.max(0, pressure - delta * 8);
     }
-    const windAcceleration = windHeld
+    const windAcceleration = driveEngaged
       ? (2.3 + pressure * .024) * windFactor * (isTutorial ? TUTORIAL_DRIVE_SCALE : isFinale ? FINALE_DRIVE_SCALE : 1)
       : 0;
     const lullDrag = isTutorial && windCyclePhase === "lull"
@@ -1551,7 +1560,7 @@
     const safeWheelCount = [brassFlywheelRpm, patinaFlywheelRpm]
       .filter((rpm) => rpm >= RPM_SAFE_MIN && rpm <= RPM_SAFE_MAX).length;
     score += delta * (safeWheelCount === 2 ? 10 : safeWheelCount === 1 ? 2 : 0);
-    if (windHeld && flywheelsAligned() && (!LEVELS[selectedLevel].tutorial || tutorialStep >= 2)) {
+    if (driveEngaged && flywheelsAligned() && (!LEVELS[selectedLevel].tutorial || tutorialStep >= 2)) {
       charge = Math.min(100, charge + delta * (1.8 + pressure * .052));
     }
     burst = Math.max(0, burst - delta * 1.45);
@@ -1577,7 +1586,7 @@
       drawScene(timestamp);
       return;
     }
-    requestAnimationFrame(gameLoop);
+    gameFrameId = requestAnimationFrame(gameLoop);
   }
 
   windControl.addEventListener("pointerdown", (event) => {

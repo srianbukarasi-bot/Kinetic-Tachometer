@@ -25,6 +25,7 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 
 - Hold **W** or **Up Arrow** (or **Catch the Wind**) to accelerate the shaft and both flywheels.
 - Hold **S** or **Down Arrow** (or **Brake Shaft**) to reduce speed; momentum carries through a smooth coast.
+- If wind and brake are held together, braking takes priority; pressure and core charge build only while the shaft is driven.
 - Level 1 has a gentler drive response. Its 6-second gusts boost shaft acceleration; 4-second lulls weaken the drive and add shaft drag, gradually bleeding flywheel RPM. The wind panel warns when a lull is approaching.
 - Level 2 starts with 45% wind pressure and cycles through 4-second surges and 4-second lulls. A visible band moves left to right across the flywheels: amber gusts boost the wheel they cross, while the orange stall front briefly drains momentum. The front begins off-screen and the HUD warns before a lull, leaving time to brake or trim.
 - In Levels 1 and 2, each wind/brake activation, trim press, or valid pulse counts once; every fifth action rotates gravity 90° clockwise. The shifted gravity changes counterweight torque on the shared shaft and bends the aether-particle drift in that direction. Holding a control counts once, not every frame.
