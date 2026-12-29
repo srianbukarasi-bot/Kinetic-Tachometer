@@ -7,6 +7,9 @@
     sprint: { label: "TIME ATTACK", seconds: 25, detail: "Fierce · 25 sec" }
   };
   const FLYWHEEL_DRIVE_RATIOS = { brass: 2.1, patina: 2.1 };
+  const FLYWHEEL_DRIVE_RESPONSE = 6;
+  const SHAFT_COUPLING_RESPONSE = 3;
+  const SHAFT_FLYWHEEL_LOAD = .003;
   const RPM_SAFE_MIN = 30;
   const RPM_SAFE_MAX = 60;
   const RPM_REDLINE = 70;
@@ -102,7 +105,7 @@
         <p class="info-title">Wake the sculpture.</p>
         <ol class="howto-list">
           <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch wind; use <strong>S</strong> or <strong>↓</strong> to brake.</span></li>
-          <li><b>02</b><span>Trim each dial with <strong>− / +</strong> (A/D brass, J/L patina). Keep both in the 30–60 RPM band.</span></li>
+          <li><b>02</b><span>Trim either dial with <strong>− / +</strong> (A/D brass, J/L patina); the shared shaft transfers torque to its partner.</span></li>
           <li><b>03</b><span>Hold both tachometers in green to charge, then tap <strong>Space</strong> to pulse.</span></li>
         </ol>`;
       return;
@@ -171,7 +174,23 @@
     return [brassFlywheelRpm, patinaFlywheelRpm].every((rpm) => rpm >= RPM_SAFE_MIN && rpm <= RPM_SAFE_MAX);
   }
 
-  function updateFlywheelSpeeds() {
+  function updateFlywheelSpeeds(delta) {
+    const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
+    const driveRpm = rotorSpeed * 60 / (Math.PI * 2) * motionScale;
+    const brassTarget = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.brass + brassFlywheelTrim);
+    const patinaTarget = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.patina + patinaFlywheelTrim);
+    const driveTransfer = 1 - Math.exp(-FLYWHEEL_DRIVE_RESPONSE * delta);
+    brassFlywheelRpm += (brassTarget - brassFlywheelRpm) * driveTransfer;
+    patinaFlywheelRpm += (patinaTarget - patinaFlywheelRpm) * driveTransfer;
+    const couplingShare = (1 - Math.exp(-SHAFT_COUPLING_RESPONSE * delta)) * .5;
+    const transferredRpm = (brassFlywheelRpm - patinaFlywheelRpm) * couplingShare;
+    brassFlywheelRpm = Math.max(0, brassFlywheelRpm - transferredRpm);
+    patinaFlywheelRpm = Math.max(0, patinaFlywheelRpm + transferredRpm);
+    brassFlywheelSpeed = brassFlywheelRpm * (Math.PI * 2) / 60;
+    patinaFlywheelSpeed = patinaFlywheelRpm * (Math.PI * 2) / 60;
+  }
+
+  function initializeFlywheelSpeeds() {
     const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
     const driveRpm = rotorSpeed * 60 / (Math.PI * 2) * motionScale;
     brassFlywheelRpm = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.brass + brassFlywheelTrim);
@@ -186,7 +205,6 @@
     const nextTrim = Math.max(-RPM_TRIM_LIMIT, Math.min(RPM_TRIM_LIMIT, currentTrim + delta));
     if (side === "brass") brassFlywheelTrim = nextTrim;
     else patinaFlywheelTrim = nextTrim;
-    updateFlywheelSpeeds();
     updateReadouts();
     const label = side === "brass" ? "BRASS" : "PATINA";
     showToast(`${label} TRIM ${nextTrim >= 0 ? "+" : ""}${nextTrim} RPM`);
@@ -282,7 +300,7 @@
     timeLeft = LEVELS[selectedLevel].seconds;
     rotorAngle = 0;
     rotorSpeed = .12;
-    updateFlywheelSpeeds();
+    initializeFlywheelSpeeds();
     burst = 0;
     lastFrame = 0;
     mainMenu.hidden = true;
@@ -759,10 +777,11 @@
     }
     const windAcceleration = windHeld ? 2.3 + pressure * .024 : 0;
     const shaftDrag = .22 + rotorSpeed * .12;
+    const flywheelLoad = (brassFlywheelRpm + patinaFlywheelRpm) * SHAFT_FLYWHEEL_LOAD;
     const brakeDeceleration = brakeHeld ? 5.5 : 0;
-    rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - brakeDeceleration) * delta));
+    rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - flywheelLoad - brakeDeceleration) * delta));
     rotorAngle += delta * rotorSpeed;
-    updateFlywheelSpeeds();
+    updateFlywheelSpeeds(delta);
     brassFlywheelAngle += delta * brassFlywheelSpeed;
     patinaFlywheelAngle += delta * patinaFlywheelSpeed;
     if (windHeld && flywheelsAligned()) {
