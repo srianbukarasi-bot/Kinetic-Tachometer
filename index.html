@@ -136,16 +136,16 @@
             <div class="scene-readout">
               <div class="readout-label"><span>WIND PRESSURE</span><b id="wind-value">00%</b></div>
               <div class="meter-track"><span id="wind-meter"></span></div>
-              <small>ATMOSPHERIC FLOW</small>
+              <small id="wind-phase-hint">ATMOSPHERIC FLOW</small>
             </div>
             <div class="scene-readout">
               <div class="readout-label"><span>CORE CHARGE</span><b id="charge-value">00%</b></div>
               <div class="meter-track charge-track"><span id="charge-meter"></span></div>
-              <small>AMBER LUMEN RESERVE</small>
+              <small id="charge-hint">AMBER LUMEN RESERVE</small>
             </div>
             <div class="scene-readout scene-clock">
               <div class="readout-label"><span id="scene-timer-label">TIME TO DUSK</span><b id="scene-timer">35.0</b></div>
-              <small>CHARGE THE HEART BEFORE NIGHTFALL</small>
+              <small id="scene-clock-hint">CHARGE THE HEART BEFORE NIGHTFALL</small>
             </div>
           </aside>
 
@@ -158,7 +158,7 @@
             <div class="console-copy">
               <p id="console-kicker">OPERATOR CONTROLS</p>
               <strong id="console-heading">Shape the momentum.</strong>
-              <small id="console-instruction">The shared shaft transfers torque between wheels. Trim either one; keep both in green to charge.</small>
+              <small id="console-instruction">W accelerates; S brakes. Align both dials in the 30–60 RPM band; + / − trims. Above 70 ends the run.</small>
               <div class="alignment-readout"><span id="alignment-status">0 / 2 IN SAFE</span><span class="alignment-pips"><i></i><i></i></span></div>
             </div>
             <button class="scene-control wind-control" id="wind-control" type="button">

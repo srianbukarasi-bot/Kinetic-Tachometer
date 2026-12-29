@@ -419,6 +419,8 @@ h2 { font-size: 32px; line-height: 1.04; font-weight: 500; }
   gap: 17px;
 }
 .scene-readout { padding: 0 0 12px; border-bottom: 1px solid #c09a5a55; text-shadow: 0 2px 10px #000; }
+.scene-readout > small.is-gust { color: var(--steam); }
+.scene-readout > small.is-warning, .scene-readout > small.is-lull { color: #ffb978; text-shadow: 0 0 8px #ff8e4a77; }
 .readout-label { display: flex; justify-content: space-between; gap: 12px; color: #b6a78b; font: 9px var(--mono); letter-spacing: .09em; }
 .readout-label b { color: var(--brass); font-weight: 500; }
 .meter-track { height: 4px; margin: 8px 0 6px; overflow: hidden; border: 1px solid #b3925b80; border-radius: 4px; background: #131713cc; }

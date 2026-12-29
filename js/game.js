@@ -2,7 +2,7 @@
   "use strict";
 
   const LEVELS = {
-    level1: { label: "LEVEL 1", seconds: null, detail: "Workshop tutorial · no timer", tutorial: true },
+    level1: { label: "LEVEL 1", seconds: null, detail: "Untimed tutorial · gust / lull cycles", tutorial: true },
     standard: { label: "STANDARD", seconds: 35, detail: "Balanced · 35 sec" },
     endurance: { label: "ENDURANCE", seconds: 45, detail: "Relaxed · 45 sec" },
     sprint: { label: "TIME ATTACK", seconds: 25, detail: "Fierce · 25 sec" }
@@ -11,7 +11,7 @@
     {
       kicker: "LEVEL 1 / WORKSHOP INDUCTION",
       heading: "Meet the coupled wheels.",
-      instruction: "Two flywheels share one shaft. Read both RPM dials, then hold W / CATCH WIND to start."
+      instruction: "Two wheels share a shaft. Gusts boost W; lulls bleed momentum. Read both RPM dials and hold W to accelerate."
     },
     {
       kicker: "LESSON 02 / SHAFT CONTROL",
@@ -21,9 +21,14 @@
     {
       kicker: "LESSON COMPLETE",
       heading: "Workshop open.",
-      instruction: "No timer. Safe band: 30–60 RPM. Above 70 ends the run. Use + / − to trim."
+      instruction: "Align both dials at 30–60 RPM. Lulls slow the wheels; above 70 RPM ends the run. Trim with + / −."
     }
   ];
+  const TUTORIAL_GUST_SECONDS = 6;
+  const TUTORIAL_LULL_SECONDS = 4;
+  const TUTORIAL_GUST_BOOST = 1.25;
+  const TUTORIAL_LULL_BOOST = .12;
+  const TUTORIAL_LULL_DRAG = .28;
   const FLYWHEEL_DRIVE_RATIOS = { brass: 2.1, patina: 2.1 };
   const FLYWHEEL_DRIVE_RESPONSE = 6;
   const SHAFT_COUPLING_RESPONSE = 3;
@@ -49,10 +54,13 @@
   const alignmentPips = [...document.querySelectorAll(".alignment-pips i")];
   const windValue = document.querySelector("#wind-value");
   const windMeter = document.querySelector("#wind-meter");
+  const windPhaseHint = document.querySelector("#wind-phase-hint");
   const chargeValue = document.querySelector("#charge-value");
   const chargeMeter = document.querySelector("#charge-meter");
+  const chargeHint = document.querySelector("#charge-hint");
   const timerReadout = document.querySelector("#scene-timer");
   const timerLabel = document.querySelector("#scene-timer-label");
+  const timerHint = document.querySelector("#scene-clock-hint");
   const objectiveCopy = document.querySelector("#objective-copy");
   const consoleKicker = document.querySelector("#console-kicker");
   const consoleHeading = document.querySelector("#console-heading");
@@ -103,6 +111,9 @@
   let timeLeft = LEVELS[selectedLevel].seconds;
   let tutorialStep = 0;
   let tutorialPeakRotorSpeed = 0;
+  let tutorialElapsed = 0;
+  let tutorialWindPhase = "gust";
+  let tutorialPhaseRemaining = TUTORIAL_GUST_SECONDS;
   let rotorAngle = 0;
   let rotorSpeed = .12;
   let lastFrame = 0;
@@ -129,10 +140,10 @@
         <p class="info-kicker">FIELD MANUAL / QUICK START</p>
         <p class="info-title">Wake the sculpture.</p>
         <ol class="howto-list">
-          <li><b>01</b><span>Choose <strong>Level 1</strong> for an untimed, guided workshop introduction.</span></li>
-          <li><b>02</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch wind; use <strong>S</strong> or <strong>↓</strong> to brake.</span></li>
-          <li><b>03</b><span>Trim either dial with <strong>− / +</strong> (A/D brass, J/L patina); the shared shaft transfers torque.</span></li>
-          <li><b>04</b><span>Keep below <strong>70 RPM</strong>; redline ends the run. Hold both in green to charge, then tap <strong>Space</strong>.</span></li>
+          <li><b>01</b><span>Choose <strong>Level 1</strong> for an untimed workshop with guided wind gusts and lulls.</span></li>
+          <li><b>02</b><span>Hold <strong>W</strong> / <strong>↑</strong> or <strong>Catch Wind</strong> to accelerate. Hold <strong>S</strong> / <strong>↓</strong> or <strong>Brake Shaft</strong> to reduce speed.</span></li>
+          <li><b>03</b><span>Align both gauges: each must stay in the <strong>30–60 RPM</strong> safe band. Trim with <strong>− / +</strong> (A/D brass, J/L patina).</span></li>
+          <li><b>04</b><span>Above <strong>70 RPM</strong> is redline and ends the run. Catch wind while aligned to charge, then tap <strong>Space</strong> to pulse.</span></li>
         </ol>`;
       return;
     }
@@ -166,7 +177,7 @@
     }
     consoleKicker.textContent = "OPERATOR CONTROLS";
     consoleHeading.textContent = "Shape the momentum.";
-    consoleInstruction.textContent = "The shared shaft transfers torque between wheels. Trim either one; keep both in green to charge.";
+    consoleInstruction.textContent = "W accelerates; S brakes. Align both dials in the 30–60 RPM band; + / − trims. Above 70 ends the run.";
   }
 
   function setTutorialStep(step) {
@@ -190,6 +201,22 @@
     }
   }
 
+  function updateTutorialWind(delta) {
+    if (!LEVELS[selectedLevel].tutorial) return;
+    tutorialElapsed += delta;
+    const cycleLength = TUTORIAL_GUST_SECONDS + TUTORIAL_LULL_SECONDS;
+    const cyclePosition = tutorialElapsed % cycleLength;
+    const nextPhase = cyclePosition < TUTORIAL_GUST_SECONDS ? "gust" : "lull";
+    tutorialPhaseRemaining = nextPhase === "gust"
+      ? TUTORIAL_GUST_SECONDS - cyclePosition
+      : cycleLength - cyclePosition;
+    if (nextPhase === tutorialWindPhase) return;
+    tutorialWindPhase = nextPhase;
+    showToast(nextPhase === "gust"
+      ? "WIND GUST — SHAFT ACCELERATES"
+      : "WIND LULL — FLYWHEEL MOMENTUM FADES");
+  }
+
   function setAccent(accent) {
     document.body.classList.remove("accent-teal", "accent-copper");
     if (accent === "teal") document.body.classList.add("accent-teal");
@@ -205,6 +232,21 @@
     chargeMeter.style.width = `${charge}%`;
     timerLabel.textContent = isTutorial ? "WORKSHOP CLOCK" : "TIME TO DUSK";
     timerReadout.textContent = isTutorial ? "NO LIMIT" : Math.max(0, timeLeft).toFixed(1);
+    chargeHint.textContent = isTutorial ? "DISABLED DURING TUTORIAL" : "AMBER LUMEN RESERVE";
+    timerHint.textContent = isTutorial ? "PRACTICE AT YOUR PACE" : "CHARGE THE HEART BEFORE NIGHTFALL";
+    if (isTutorial) {
+      const countdown = Math.max(1, Math.ceil(tutorialPhaseRemaining));
+      windPhaseHint.textContent = tutorialWindPhase === "gust"
+        ? tutorialPhaseRemaining <= 2
+          ? `LULL IN ${countdown}s · MOMENTUM MAY FADE`
+          : `GUST · ${countdown}s · WIND BOOST`
+        : `LULL · ${countdown}s · RPM WILL FALL`;
+    } else {
+      windPhaseHint.textContent = "ATMOSPHERIC FLOW";
+    }
+    windPhaseHint.classList.toggle("is-gust", isTutorial && tutorialWindPhase === "gust" && tutorialPhaseRemaining > 2);
+    windPhaseHint.classList.toggle("is-warning", isTutorial && tutorialWindPhase === "gust" && tutorialPhaseRemaining <= 2);
+    windPhaseHint.classList.toggle("is-lull", isTutorial && tutorialWindPhase === "lull");
     windControl.classList.toggle("is-held", windHeld);
     windControl.classList.toggle("is-strong", pressure >= 75);
     brakeControl.classList.toggle("is-held", brakeHeld);
@@ -387,6 +429,9 @@
     timeLeft = LEVELS[selectedLevel].seconds;
     tutorialStep = 0;
     tutorialPeakRotorSpeed = 0;
+    tutorialElapsed = 0;
+    tutorialWindPhase = LEVELS[selectedLevel].tutorial ? "gust" : "normal";
+    tutorialPhaseRemaining = LEVELS[selectedLevel].tutorial ? TUTORIAL_GUST_SECONDS : 0;
     rotorAngle = 0;
     rotorSpeed = .12;
     initializeFlywheelSpeeds();
@@ -863,13 +908,17 @@
     lastFrame = timestamp;
     if (timeLeft !== null) timeLeft -= delta;
 
+    updateTutorialWind(delta);
+    const isTutorial = LEVELS[selectedLevel].tutorial;
+    const windFactor = !isTutorial ? 1 : tutorialWindPhase === "gust" ? TUTORIAL_GUST_BOOST : TUTORIAL_LULL_BOOST;
     if (windHeld) {
-      pressure = Math.min(100, pressure + delta * 39);
+      pressure = Math.min(100, pressure + delta * 39 * windFactor);
     } else {
       pressure = Math.max(0, pressure - delta * 8);
     }
-    const windAcceleration = windHeld ? 2.3 + pressure * .024 : 0;
-    const shaftDrag = .22 + rotorSpeed * .12;
+    const windAcceleration = windHeld ? (2.3 + pressure * .024) * windFactor : 0;
+    const lullDrag = isTutorial && tutorialWindPhase === "lull" ? TUTORIAL_LULL_DRAG : 0;
+    const shaftDrag = .22 + rotorSpeed * .12 + lullDrag;
     const flywheelLoad = (brassFlywheelRpm + patinaFlywheelRpm) * SHAFT_FLYWHEEL_LOAD;
     const brakeDeceleration = brakeHeld ? 5.5 : 0;
     rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - flywheelLoad - brakeDeceleration) * delta));
