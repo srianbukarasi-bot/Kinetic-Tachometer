@@ -6,6 +6,10 @@
     endurance: { label: "ENDURANCE", seconds: 45, detail: "Relaxed · 45 sec" },
     sprint: { label: "TIME ATTACK", seconds: 25, detail: "Fierce · 25 sec" }
   };
+  const FLYWHEEL_RATIO = 2.1;
+  const RPM_SAFE_MIN = 30;
+  const RPM_SAFE_MAX = 60;
+  const RPM_REDLINE = 70;
   const canvas = document.querySelector("#wind-canvas");
   const context = canvas.getContext("2d");
   const mainMenu = document.querySelector("#main-menu");
@@ -23,6 +27,24 @@
   const objectiveCopy = document.querySelector("#objective-copy");
   const sceneToast = document.querySelector("#scene-toast");
   const sceneLevel = document.querySelector("#scene-level");
+  const rpmGauges = [
+    {
+      element: document.querySelector("#brass-rpm-gauge"),
+      value: document.querySelector("#brass-rpm-value"),
+      state: document.querySelector("#brass-rpm-state"),
+      needle: document.querySelector("#brass-rpm-needle"),
+      safeArc: document.querySelector("#brass-safe-arc"),
+      redArc: document.querySelector("#brass-red-arc")
+    },
+    {
+      element: document.querySelector("#patina-rpm-gauge"),
+      value: document.querySelector("#patina-rpm-value"),
+      state: document.querySelector("#patina-rpm-state"),
+      needle: document.querySelector("#patina-rpm-needle"),
+      safeArc: document.querySelector("#patina-safe-arc"),
+      redArc: document.querySelector("#patina-red-arc")
+    }
+  ];
 
   let selectedLevel = localStorage.getItem("kineticLevel") || "standard";
   if (!LEVELS[selectedLevel]) selectedLevel = "standard";
@@ -30,8 +52,10 @@
   let windHeld = false;
   let pressure = 18;
   let charge = 0;
+  let flywheelRpm = 0;
   let timeLeft = LEVELS[selectedLevel].seconds;
   let rotorAngle = 0;
+  let rotorSpeed = .12;
   let lastFrame = 0;
   let burst = 0;
   let toastTimeout;
@@ -98,6 +122,35 @@
     windControl.classList.toggle("is-held", windHeld);
     windControl.classList.toggle("is-strong", pressure >= 75);
     pulseControl.classList.toggle("is-charged", pressure >= 30 && active);
+    const progress = Math.max(0, Math.min(1, flywheelRpm / RPM_REDLINE));
+    const needleRotation = `${-90 + progress * 180}deg`;
+    const inSafeRange = flywheelRpm >= RPM_SAFE_MIN && flywheelRpm <= RPM_SAFE_MAX;
+    const atRedline = flywheelRpm >= RPM_REDLINE;
+    const state = atRedline ? "REDLINE" : inSafeRange ? "SAFE" : flywheelRpm > RPM_SAFE_MAX ? "HIGH" : "LOW";
+    rpmGauges.forEach((gauge) => {
+      gauge.value.textContent = String(Math.round(flywheelRpm));
+      gauge.state.textContent = state;
+      gauge.needle.style.transform = `rotate(${needleRotation})`;
+      gauge.element.classList.toggle("is-safe", inSafeRange);
+      gauge.element.classList.toggle("is-redline", atRedline);
+    });
+  }
+
+  function gaugeArcPath(start, end) {
+    const pointAt = (progress) => {
+      const angle = (180 + progress * 180) * Math.PI / 180;
+      return { x: 80 + Math.cos(angle) * 58, y: 80 + Math.sin(angle) * 58 };
+    };
+    const startPoint = pointAt(start);
+    const endPoint = pointAt(end);
+    return `M ${startPoint.x.toFixed(2)} ${startPoint.y.toFixed(2)} A 58 58 0 ${end - start > .5 ? 1 : 0} 1 ${endPoint.x.toFixed(2)} ${endPoint.y.toFixed(2)}`;
+  }
+
+  function initializeRpmGauges() {
+    rpmGauges.forEach((gauge) => {
+      gauge.safeArc.setAttribute("d", gaugeArcPath(RPM_SAFE_MIN / RPM_REDLINE, RPM_SAFE_MAX / RPM_REDLINE));
+      gauge.redArc.setAttribute("d", gaugeArcPath(.93, 1));
+    });
   }
 
   function setWindHeld(held) {
@@ -147,8 +200,10 @@
     windHeld = false;
     pressure = 18;
     charge = 0;
+    flywheelRpm = 0;
     timeLeft = LEVELS[selectedLevel].seconds;
     rotorAngle = 0;
+    rotorSpeed = .12;
     burst = 0;
     lastFrame = 0;
     mainMenu.hidden = true;
@@ -440,7 +495,7 @@
     }
     context.restore();
 
-    const rotation = motion * 1.7;
+    const rotation = motion * FLYWHEEL_RATIO;
     drawFlywheel(leftX, wheelY, wheelRadius, rotation, brass, 7, "#f2dc9b");
     drawFlywheel(rightX, wheelY, wheelRadius, rotation, patina, 9, "#a8e1c5");
 
@@ -611,11 +666,13 @@
     if (windHeld) {
       pressure = Math.min(100, pressure + delta * 39);
       charge = Math.min(100, charge + delta * (1.8 + pressure * .052));
-      rotorAngle += delta * (1.3 + pressure / 42);
     } else {
       pressure = Math.max(0, pressure - delta * 8);
-      rotorAngle += delta * (.12 + pressure / 220);
     }
+    const targetSpeed = windHeld ? 1.3 + pressure / 42 : .12 + pressure / 220;
+    rotorSpeed += (targetSpeed - rotorSpeed) * Math.min(1, delta * (windHeld ? 3.4 : 1.8));
+    rotorAngle += delta * rotorSpeed;
+    flywheelRpm = rotorSpeed * FLYWHEEL_RATIO * 60 / (Math.PI * 2);
     burst = Math.max(0, burst - delta * 1.45);
     updateReadouts();
     drawScene(timestamp);
@@ -705,6 +762,8 @@
   const savedAccent = localStorage.getItem("kineticAccent") || "brass";
   setAccent(savedAccent);
   if (localStorage.getItem("kineticReduceMotion") === "true") document.body.classList.add("reduce-motion");
+  initializeRpmGauges();
+  updateReadouts();
   showMenuInfo("home");
   resizeCanvas();
 })();

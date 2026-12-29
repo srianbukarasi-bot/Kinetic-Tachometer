@@ -499,6 +499,45 @@ h2 { font-size: 32px; line-height: 1.04; font-weight: 500; }
 .scene-footer { position: absolute; right: 24px; bottom: 13px; left: 24px; display: flex; justify-content: space-between; margin: 0; color: #807664; font: 7px var(--mono); letter-spacing: .1em; pointer-events: none; }
 .scene-toast { position: absolute; top: 76px; left: 50%; padding: 9px 15px; border: 1px solid #d2aa62; color: #f1d395; background: #171711e8; font: 9px var(--mono); letter-spacing: .09em; opacity: 0; transform: translate(-50%, -8px); transition: opacity .16s, transform .16s; pointer-events: none; }
 .scene-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.flywheel-gauges { position: absolute; inset: 0; pointer-events: none; }
+.rpm-gauge {
+  position: absolute;
+  top: 43%;
+  width: 176px;
+  padding: 11px 12px 9px;
+  border: 1px solid #a87e486b;
+  background: linear-gradient(145deg, #171a17e8, #171612d9);
+  box-shadow: 0 8px 26px #0007, inset 0 1px #fff0;
+  backdrop-filter: blur(7px);
+  transition: border-color .2s, box-shadow .2s;
+}
+.brass-gauge { left: clamp(20px, 4vw, 58px); }
+.patina-gauge { right: clamp(20px, 4vw, 58px); }
+.rpm-gauge.is-safe { border-color: #73b5a777; box-shadow: 0 0 18px #73b5a71b, inset 0 1px #fff0; }
+.rpm-gauge.is-redline { border-color: #ff755e; box-shadow: 0 0 22px #ff755e44, inset 0 1px #fff0; }
+.rpm-gauge-heading { display: flex; align-items: center; gap: 6px; color: #d7c6a6; font: 8px var(--mono); letter-spacing: .055em; white-space: nowrap; }
+.rpm-gauge-heading b { margin-left: auto; color: #8d8879; font-size: 8px; font-weight: 400; }
+.rpm-gauge.is-safe .rpm-gauge-heading b { color: var(--steam); }
+.rpm-gauge.is-redline .rpm-gauge-heading b { color: #ff755e; }
+.gauge-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; }
+.brass-dot { background: var(--brass); box-shadow: 0 0 7px var(--brass); }
+.patina-dot { background: var(--steam); box-shadow: 0 0 7px var(--steam); }
+.rpm-dial { display: block; width: 100%; height: 94px; margin-top: 3px; overflow: visible; }
+.rpm-track, .rpm-safe-arc, .rpm-red-arc { fill: none; stroke-linecap: round; }
+.rpm-track { stroke: #59615a; stroke-width: 6; }
+.rpm-safe-arc { stroke: var(--steam); stroke-width: 6; filter: drop-shadow(0 0 3px #73b5a788); }
+.rpm-red-arc { stroke: #ff755e; stroke-width: 6; }
+.rpm-scale { fill: #938872; font: 7px var(--mono); text-anchor: middle; }
+.rpm-needle { stroke: var(--brass); stroke-width: 2; stroke-linecap: round; transform-origin: 80px 80px; transition: transform .12s linear, stroke .2s; filter: drop-shadow(0 0 3px #d7ae6977); }
+.patina-needle { stroke: var(--steam); filter: drop-shadow(0 0 3px #73b5a788); }
+.rpm-gauge.is-redline .rpm-needle { stroke: #ff755e; filter: drop-shadow(0 0 4px #ff755eaa); }
+.rpm-hub { fill: #201d16; stroke: #e2c47c; stroke-width: 2; }
+.rpm-value-row { display: flex; justify-content: center; align-items: baseline; gap: 5px; margin-top: -3px; color: #f0e2c7; font-family: var(--mono); }
+.rpm-value-row strong { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.rpm-value-row span { color: #9c917b; font-size: 7px; letter-spacing: .08em; }
+.rpm-limits { display: flex; justify-content: space-between; gap: 3px; margin-top: 7px; color: var(--steam); font: 7px var(--mono); letter-spacing: .015em; white-space: nowrap; }
+.rpm-limits b { font-weight: 500; }
+.rpm-limits .redline-limit { color: #ff8370; }
 body.accent-teal { --brass: #73b5a7; --copper: #47796e; }
 body.accent-teal .menu-topbar .brand-mark { color: #101816; }
 body.accent-teal .main-menu { border-color: #41685f; }
@@ -580,6 +619,16 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .control-glyph { width: 26px; height: 26px; flex-basis: 26px; font-size: 15px; }
   .control-led { width: 4px; height: 4px; flex-basis: 4px; }
   .scene-footer { right: 11px; bottom: 10px; left: 11px; font-size: 6px; letter-spacing: .04em; }
+  .flywheel-gauges { top: auto; right: 9px; bottom: 176px; left: 9px; display: flex; justify-content: space-between; gap: 7px; }
+  .rpm-gauge { position: static; width: calc(50% - 4px); padding: 6px 6px 5px; }
+  .rpm-gauge-heading { gap: 4px; font-size: 7px; letter-spacing: .02em; }
+  .rpm-gauge-heading b { font-size: 7px; }
+  .gauge-dot { width: 5px; height: 5px; flex-basis: 5px; }
+  .rpm-dial { height: 61px; margin-top: 1px; }
+  .rpm-value-row { margin-top: -5px; }
+  .rpm-value-row strong { font-size: 14px; }
+  .rpm-limits { margin-top: 4px; font-size: 6px; }
+  .scene-objective { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

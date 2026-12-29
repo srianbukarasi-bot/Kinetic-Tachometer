@@ -92,6 +92,36 @@
             <h1>The <em>Aether</em><br>Engine</h1>
           </div>
 
+          <section class="flywheel-gauges" aria-label="Separate flywheel RPM gauges">
+            <article class="rpm-gauge brass-gauge" id="brass-rpm-gauge" aria-label="Brass flywheel RPM gauge">
+              <div class="rpm-gauge-heading"><span class="gauge-dot brass-dot"></span><span>BRASS FLYWHEEL</span><b id="brass-rpm-state">IDLE</b></div>
+              <svg class="rpm-dial" viewBox="0 0 160 108" role="img" aria-label="Brass flywheel speed from zero to 70 RPM">
+                <path class="rpm-track" d="M 22 80 A 58 58 0 0 1 138 80"></path>
+                <path class="rpm-safe-arc" id="brass-safe-arc"></path>
+                <path class="rpm-red-arc" id="brass-red-arc"></path>
+                <text class="rpm-scale" x="21" y="98">0</text><text class="rpm-scale" x="139" y="98">70</text>
+                <line class="rpm-needle brass-needle" id="brass-rpm-needle" x1="80" y1="80" x2="80" y2="39"></line>
+                <circle class="rpm-hub" cx="80" cy="80" r="5"></circle>
+              </svg>
+              <div class="rpm-value-row"><strong id="brass-rpm-value">0</strong><span>RPM</span></div>
+              <div class="rpm-limits"><span>SAFE <b>30–60</b></span><span class="redline-limit">REDLINE <b>70</b></span></div>
+            </article>
+
+            <article class="rpm-gauge patina-gauge" id="patina-rpm-gauge" aria-label="Patina flywheel RPM gauge">
+              <div class="rpm-gauge-heading"><span class="gauge-dot patina-dot"></span><span>PATINA FLYWHEEL</span><b id="patina-rpm-state">IDLE</b></div>
+              <svg class="rpm-dial" viewBox="0 0 160 108" role="img" aria-label="Patina flywheel speed from zero to 70 RPM">
+                <path class="rpm-track" d="M 22 80 A 58 58 0 0 1 138 80"></path>
+                <path class="rpm-safe-arc" id="patina-safe-arc"></path>
+                <path class="rpm-red-arc" id="patina-red-arc"></path>
+                <text class="rpm-scale" x="21" y="98">0</text><text class="rpm-scale" x="139" y="98">70</text>
+                <line class="rpm-needle patina-needle" id="patina-rpm-needle" x1="80" y1="80" x2="80" y2="39"></line>
+                <circle class="rpm-hub" cx="80" cy="80" r="5"></circle>
+              </svg>
+              <div class="rpm-value-row"><strong id="patina-rpm-value">0</strong><span>RPM</span></div>
+              <div class="rpm-limits"><span>SAFE <b>30–60</b></span><span class="redline-limit">REDLINE <b>70</b></span></div>
+            </article>
+          </section>
+
           <aside class="scene-readouts" aria-label="Engine status">
             <div class="scene-readout">
               <div class="readout-label"><span>WIND PRESSURE</span><b id="wind-value">00%</b></div>
