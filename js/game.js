@@ -2,10 +2,28 @@
   "use strict";
 
   const LEVELS = {
+    level1: { label: "LEVEL 1", seconds: null, detail: "Workshop tutorial · no timer", tutorial: true },
     standard: { label: "STANDARD", seconds: 35, detail: "Balanced · 35 sec" },
     endurance: { label: "ENDURANCE", seconds: 45, detail: "Relaxed · 45 sec" },
     sprint: { label: "TIME ATTACK", seconds: 25, detail: "Fierce · 25 sec" }
   };
+  const TUTORIAL_STEPS = [
+    {
+      kicker: "LEVEL 1 / WORKSHOP INDUCTION",
+      heading: "Meet the coupled wheels.",
+      instruction: "Two flywheels share one shaft. Read both RPM dials, then hold W / CATCH WIND to start."
+    },
+    {
+      kicker: "LESSON 02 / SHAFT CONTROL",
+      heading: "Raise, then brake.",
+      instruction: "Release W. Hold S / BRAKE SHAFT and watch both RPM readings fall."
+    },
+    {
+      kicker: "LESSON COMPLETE",
+      heading: "Workshop open.",
+      instruction: "No timer. Safe band: 30–60 RPM. Above 70 ends the run. Use + / − to trim."
+    }
+  ];
   const FLYWHEEL_DRIVE_RATIOS = { brass: 2.1, patina: 2.1 };
   const FLYWHEEL_DRIVE_RESPONSE = 6;
   const SHAFT_COUPLING_RESPONSE = 3;
@@ -34,7 +52,11 @@
   const chargeValue = document.querySelector("#charge-value");
   const chargeMeter = document.querySelector("#charge-meter");
   const timerReadout = document.querySelector("#scene-timer");
+  const timerLabel = document.querySelector("#scene-timer-label");
   const objectiveCopy = document.querySelector("#objective-copy");
+  const consoleKicker = document.querySelector("#console-kicker");
+  const consoleHeading = document.querySelector("#console-heading");
+  const consoleInstruction = document.querySelector("#console-instruction");
   const sceneToast = document.querySelector("#scene-toast");
   const redlineWarning = document.querySelector("#redline-warning");
   const sceneLevel = document.querySelector("#scene-level");
@@ -79,6 +101,8 @@
   let brassFlywheelTrim = 0;
   let patinaFlywheelTrim = 0;
   let timeLeft = LEVELS[selectedLevel].seconds;
+  let tutorialStep = 0;
+  let tutorialPeakRotorSpeed = 0;
   let rotorAngle = 0;
   let rotorSpeed = .12;
   let lastFrame = 0;
@@ -105,9 +129,10 @@
         <p class="info-kicker">FIELD MANUAL / QUICK START</p>
         <p class="info-title">Wake the sculpture.</p>
         <ol class="howto-list">
-          <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch wind; use <strong>S</strong> or <strong>↓</strong> to brake.</span></li>
-          <li><b>02</b><span>Trim either dial with <strong>− / +</strong> (A/D brass, J/L patina); the shared shaft transfers torque to its partner.</span></li>
-          <li><b>03</b><span>Keep below <strong>70 RPM</strong>; redline ends the run. Hold both in green to charge, then tap <strong>Space</strong>.</span></li>
+          <li><b>01</b><span>Choose <strong>Level 1</strong> for an untimed, guided workshop introduction.</span></li>
+          <li><b>02</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch wind; use <strong>S</strong> or <strong>↓</strong> to brake.</span></li>
+          <li><b>03</b><span>Trim either dial with <strong>− / +</strong> (A/D brass, J/L patina); the shared shaft transfers torque.</span></li>
+          <li><b>04</b><span>Keep below <strong>70 RPM</strong>; redline ends the run. Hold both in green to charge, then tap <strong>Space</strong>.</span></li>
         </ol>`;
       return;
     }
@@ -131,6 +156,40 @@
       <p class="info-copy">Catch the wind. Feed the heart of the machine. Let the whole sculpture sing.</p>`;
   }
 
+  function updateTutorialGuide() {
+    if (LEVELS[selectedLevel].tutorial) {
+      const step = TUTORIAL_STEPS[tutorialStep];
+      consoleKicker.textContent = step.kicker;
+      consoleHeading.textContent = step.heading;
+      consoleInstruction.textContent = step.instruction;
+      return;
+    }
+    consoleKicker.textContent = "OPERATOR CONTROLS";
+    consoleHeading.textContent = "Shape the momentum.";
+    consoleInstruction.textContent = "The shared shaft transfers torque between wheels. Trim either one; keep both in green to charge.";
+  }
+
+  function setTutorialStep(step) {
+    tutorialStep = step;
+    updateTutorialGuide();
+    objectiveCopy.textContent = step === 1
+      ? "Wind caught. Release it, then use the brake to slow both wheels."
+      : "Basic controls learned. Practice at your pace in the workshop.";
+  }
+
+  function updateTutorialProgress() {
+    if (!LEVELS[selectedLevel].tutorial) return;
+    if (tutorialStep === 0 && windHeld && rotorSpeed >= .65) {
+      tutorialPeakRotorSpeed = rotorSpeed;
+      setTutorialStep(1);
+      return;
+    }
+    if (tutorialStep === 1) {
+      if (windHeld) tutorialPeakRotorSpeed = Math.max(tutorialPeakRotorSpeed, rotorSpeed);
+      if (!windHeld && brakeHeld && rotorSpeed <= tutorialPeakRotorSpeed - .25) setTutorialStep(2);
+    }
+  }
+
   function setAccent(accent) {
     document.body.classList.remove("accent-teal", "accent-copper");
     if (accent === "teal") document.body.classList.add("accent-teal");
@@ -139,15 +198,17 @@
   }
 
   function updateReadouts() {
+    const isTutorial = LEVELS[selectedLevel].tutorial;
     windValue.textContent = `${Math.round(pressure)}%`;
     windMeter.style.width = `${pressure}%`;
     chargeValue.textContent = `${Math.round(charge)}%`;
     chargeMeter.style.width = `${charge}%`;
-    timerReadout.textContent = Math.max(0, timeLeft).toFixed(1);
+    timerLabel.textContent = isTutorial ? "WORKSHOP CLOCK" : "TIME TO DUSK";
+    timerReadout.textContent = isTutorial ? "NO LIMIT" : Math.max(0, timeLeft).toFixed(1);
     windControl.classList.toggle("is-held", windHeld);
     windControl.classList.toggle("is-strong", pressure >= 75);
     brakeControl.classList.toggle("is-held", brakeHeld);
-    pulseControl.classList.toggle("is-charged", pressure >= 30 && active);
+    pulseControl.classList.toggle("is-charged", pressure >= 30 && active && !isTutorial);
     let safeCount = 0;
     const redlineDetails = [];
     rpmGauges.forEach((gauge) => {
@@ -266,7 +327,7 @@
   }
 
   function pulseCore() {
-    if (!active) return;
+    if (!active || LEVELS[selectedLevel].tutorial) return;
     if (!flywheelsAligned()) {
       objectiveCopy.textContent = "Align both tachometers in the green safe band first.";
       showToast("ALIGN BOTH TACHOMETERS");
@@ -324,6 +385,8 @@
     brassFlywheelTrim = 0;
     patinaFlywheelTrim = 0;
     timeLeft = LEVELS[selectedLevel].seconds;
+    tutorialStep = 0;
+    tutorialPeakRotorSpeed = 0;
     rotorAngle = 0;
     rotorSpeed = .12;
     initializeFlywheelSpeeds();
@@ -332,10 +395,13 @@
     mainMenu.hidden = true;
     gameView.hidden = false;
     sceneLevel.textContent = LEVELS[selectedLevel].label;
-    objectiveCopy.textContent = "Gather the wind. Awaken the engine.";
+    objectiveCopy.textContent = LEVELS[selectedLevel].tutorial
+      ? "Welcome to the workshop. Follow the control prompts."
+      : "Gather the wind. Awaken the engine.";
     windControl.disabled = false;
     brakeControl.disabled = false;
-    pulseControl.disabled = false;
+    pulseControl.disabled = Boolean(LEVELS[selectedLevel].tutorial);
+    updateTutorialGuide();
     resizeCanvas();
     updateReadouts();
     canvas.focus({ preventScroll: true });
@@ -355,6 +421,7 @@
     brakeControl.disabled = false;
     pulseControl.disabled = false;
     showMenuInfo("home");
+    updateTutorialGuide();
     menuButtons.forEach((button) => button.classList.toggle("selected", button.dataset.menuAction === "play"));
   }
 
@@ -794,7 +861,7 @@
     if (!active) return;
     const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : 0;
     lastFrame = timestamp;
-    timeLeft -= delta;
+    if (timeLeft !== null) timeLeft -= delta;
 
     if (windHeld) {
       pressure = Math.min(100, pressure + delta * 39);
@@ -807,10 +874,11 @@
     const brakeDeceleration = brakeHeld ? 5.5 : 0;
     rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - flywheelLoad - brakeDeceleration) * delta));
     rotorAngle += delta * rotorSpeed;
+    updateTutorialProgress();
     updateFlywheelSpeeds(delta);
     brassFlywheelAngle += delta * brassFlywheelSpeed;
     patinaFlywheelAngle += delta * patinaFlywheelSpeed;
-    if (windHeld && flywheelsAligned()) {
+    if (windHeld && !LEVELS[selectedLevel].tutorial && flywheelsAligned()) {
       charge = Math.min(100, charge + delta * (1.8 + pressure * .052));
     }
     burst = Math.max(0, burst - delta * 1.45);
@@ -829,7 +897,7 @@
       drawScene(timestamp);
       return;
     }
-    if (timeLeft <= 0) {
+    if (timeLeft !== null && timeLeft <= 0) {
       timeLeft = 0;
       updateReadouts();
       finishRun(false);
@@ -939,6 +1007,7 @@
   setAccent(savedAccent);
   if (localStorage.getItem("kineticReduceMotion") === "true") document.body.classList.add("reduce-motion");
   initializeRpmGauges();
+  updateTutorialGuide();
   updateReadouts();
   showMenuInfo("home");
   resizeCanvas();

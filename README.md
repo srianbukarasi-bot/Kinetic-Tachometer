@@ -10,7 +10,7 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 ## Main menu
 
 - **Play** starts a wind-powered Canvas run with the selected level.
-- **Level Selection** offers Standard (35 seconds), Endurance (45 seconds), and Time Attack (25 seconds).
+- **Level Selection** offers Level 1 (untimed guided workshop), Standard (35 seconds), Endurance (45 seconds), and Time Attack (25 seconds).
 - **How to Play** shows the controls and objective.
 - **Settings** lets you change the instrument accent and reduce animation.
 
