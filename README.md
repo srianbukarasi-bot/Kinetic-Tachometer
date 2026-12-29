@@ -17,5 +17,6 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 ## Controls
 
 - Hold **W** or **Up Arrow** (or hold **Catch the Wind**) to build wind pressure and core charge.
+- Hold **S** or **Down Arrow** (or hold **Brake Shaft**) to reduce shaft speed; momentum carries through a smooth coast.
 - Press **Space** (or click **Pulse the Core**) with enough pressure for an energy burst.
 - Fill the aether core before your selected level's timer expires.

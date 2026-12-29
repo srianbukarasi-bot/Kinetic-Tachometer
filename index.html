@@ -147,12 +147,17 @@
           <section class="scene-console" aria-label="Wind engine controls">
             <div class="console-copy">
               <p>OPERATOR CONTROLS</p>
-              <strong>Feed the machine.</strong>
-              <small>Hold to catch the wind; pulse the core to amplify its charge.</small>
+              <strong>Shape the momentum.</strong>
+              <small>Wind drives the shaft; braking bleeds speed smoothly through the linked wheels.</small>
             </div>
             <button class="scene-control wind-control" id="wind-control" type="button">
               <span class="control-glyph" aria-hidden="true">↗</span>
               <span><b>CATCH THE WIND</b><small>HOLD <kbd>W</kbd> / <kbd>↑</kbd></small></span>
+              <i class="control-led"></i>
+            </button>
+            <button class="scene-control brake-control" id="brake-control" type="button" aria-label="Hold to reduce shaft speed">
+              <span class="control-glyph" aria-hidden="true">↓</span>
+              <span><b>BRAKE SHAFT</b><small>HOLD <kbd>S</kbd> / <kbd>↓</kbd></small></span>
               <i class="control-led"></i>
             </button>
             <button class="scene-control pulse-control" id="pulse-control" type="button">

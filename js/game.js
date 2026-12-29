@@ -18,6 +18,7 @@
   const menuButtons = [...document.querySelectorAll(".menu-button")];
   const backMenuButton = document.querySelector("#back-menu");
   const windControl = document.querySelector("#wind-control");
+  const brakeControl = document.querySelector("#brake-control");
   const pulseControl = document.querySelector("#pulse-control");
   const windValue = document.querySelector("#wind-value");
   const windMeter = document.querySelector("#wind-meter");
@@ -52,6 +53,7 @@
   if (!LEVELS[selectedLevel]) selectedLevel = "standard";
   let active = false;
   let windHeld = false;
+  let brakeHeld = false;
   let pressure = 18;
   let charge = 0;
   let brassFlywheelSpeed = 0;
@@ -87,9 +89,9 @@
         <p class="info-kicker">FIELD MANUAL / QUICK START</p>
         <p class="info-title">Wake the sculpture.</p>
         <ol class="howto-list">
-          <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch the wind.</span></li>
-          <li><b>02</b><span>Keep the rotor turning to fill the amber core.</span></li>
-          <li><b>03</b><span>Tap <strong>Space</strong> to pulse extra energy into the heart.</span></li>
+          <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch wind and build shaft momentum.</span></li>
+          <li><b>02</b><span>Hold <strong>S</strong> or <strong>↓</strong> to brake and bleed off speed.</span></li>
+          <li><b>03</b><span>Tap <strong>Space</strong> to pulse extra energy into the core.</span></li>
         </ol>`;
       return;
     }
@@ -128,6 +130,7 @@
     timerReadout.textContent = Math.max(0, timeLeft).toFixed(1);
     windControl.classList.toggle("is-held", windHeld);
     windControl.classList.toggle("is-strong", pressure >= 75);
+    brakeControl.classList.toggle("is-held", brakeHeld);
     pulseControl.classList.toggle("is-charged", pressure >= 30 && active);
     rpmGauges.forEach((gauge) => {
       const rpm = gauge.side === "brass" ? brassFlywheelRpm : patinaFlywheelRpm;
@@ -167,6 +170,12 @@
     updateReadouts();
   }
 
+  function setBrakeHeld(held) {
+    if (!active || brakeHeld === held) return;
+    brakeHeld = held;
+    updateReadouts();
+  }
+
   function showToast(message) {
     sceneToast.textContent = message;
     sceneToast.classList.add("show");
@@ -193,8 +202,10 @@
 
   function finishRun(won) {
     setWindHeld(false);
+    setBrakeHeld(false);
     active = false;
     windControl.disabled = true;
+    brakeControl.disabled = true;
     pulseControl.disabled = true;
     objectiveCopy.textContent = won
       ? "The aether heart is awake. The sculpture sings."
@@ -206,6 +217,7 @@
     selectedLevel = LEVELS[selectedLevel] ? selectedLevel : "standard";
     active = true;
     windHeld = false;
+    brakeHeld = false;
     pressure = 18;
     charge = 0;
     brassFlywheelSpeed = 0;
@@ -224,6 +236,7 @@
     sceneLevel.textContent = LEVELS[selectedLevel].label;
     objectiveCopy.textContent = "Gather the wind. Awaken the engine.";
     windControl.disabled = false;
+    brakeControl.disabled = false;
     pulseControl.disabled = false;
     resizeCanvas();
     updateReadouts();
@@ -234,10 +247,13 @@
   function returnToMenu() {
     active = false;
     windHeld = false;
+    brakeHeld = false;
     windControl.classList.remove("is-held");
+    brakeControl.classList.remove("is-held");
     mainMenu.hidden = false;
     gameView.hidden = true;
     windControl.disabled = false;
+    brakeControl.disabled = false;
     pulseControl.disabled = false;
     showMenuInfo("home");
     menuButtons.forEach((button) => button.classList.toggle("selected", button.dataset.menuAction === "play"));
@@ -687,8 +703,10 @@
     } else {
       pressure = Math.max(0, pressure - delta * 8);
     }
-    const targetSpeed = windHeld ? 1.3 + pressure / 42 : .12 + pressure / 220;
-    rotorSpeed += (targetSpeed - rotorSpeed) * Math.min(1, delta * (windHeld ? 3.4 : 1.8));
+    const windAcceleration = windHeld ? 2.3 + pressure * .024 : 0;
+    const shaftDrag = .22 + rotorSpeed * .12;
+    const brakeDeceleration = brakeHeld ? 5.5 : 0;
+    rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - brakeDeceleration) * delta));
     rotorAngle += delta * rotorSpeed;
     const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
     brassFlywheelSpeed = rotorSpeed * FLYWHEEL_DRIVE_RATIOS.brass * motionScale;
@@ -727,6 +745,15 @@
   windControl.addEventListener("pointerup", () => setWindHeld(false));
   windControl.addEventListener("pointercancel", () => setWindHeld(false));
   windControl.addEventListener("lostpointercapture", () => setWindHeld(false));
+  brakeControl.addEventListener("pointerdown", (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    brakeControl.setPointerCapture(event.pointerId);
+    setBrakeHeld(true);
+  });
+  brakeControl.addEventListener("pointerup", () => setBrakeHeld(false));
+  brakeControl.addEventListener("pointercancel", () => setBrakeHeld(false));
+  brakeControl.addEventListener("lostpointercapture", () => setBrakeHeld(false));
   pulseControl.addEventListener("click", pulseCore);
   backMenuButton.addEventListener("click", returnToMenu);
 
@@ -772,6 +799,10 @@
       event.preventDefault();
       if (!event.repeat) setWindHeld(true);
     }
+    if (event.key.toLowerCase() === "s" || event.key === "ArrowDown") {
+      event.preventDefault();
+      if (!event.repeat) setBrakeHeld(true);
+    }
     if (event.key === " " && !event.repeat) {
       event.preventDefault();
       pulseCore();
@@ -779,8 +810,12 @@
   });
   window.addEventListener("keyup", (event) => {
     if (event.key.toLowerCase() === "w" || event.key === "ArrowUp") setWindHeld(false);
+    if (event.key.toLowerCase() === "s" || event.key === "ArrowDown") setBrakeHeld(false);
   });
-  window.addEventListener("blur", () => setWindHeld(false));
+  window.addEventListener("blur", () => {
+    setWindHeld(false);
+    setBrakeHeld(false);
+  });
   window.addEventListener("resize", resizeCanvas);
 
   const savedAccent = localStorage.getItem("kineticAccent") || "brass";
