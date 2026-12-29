@@ -6,7 +6,7 @@
     endurance: { label: "ENDURANCE", seconds: 45, detail: "Relaxed · 45 sec" },
     sprint: { label: "TIME ATTACK", seconds: 25, detail: "Fierce · 25 sec" }
   };
-  const FLYWHEEL_RATIO = 2.1;
+  const FLYWHEEL_DRIVE_RATIOS = { brass: 2.1, patina: 2.1 };
   const RPM_SAFE_MIN = 30;
   const RPM_SAFE_MAX = 60;
   const RPM_REDLINE = 70;
@@ -30,6 +30,7 @@
   const rpmGauges = [
     {
       element: document.querySelector("#brass-rpm-gauge"),
+      side: "brass",
       value: document.querySelector("#brass-rpm-value"),
       state: document.querySelector("#brass-rpm-state"),
       needle: document.querySelector("#brass-rpm-needle"),
@@ -38,6 +39,7 @@
     },
     {
       element: document.querySelector("#patina-rpm-gauge"),
+      side: "patina",
       value: document.querySelector("#patina-rpm-value"),
       state: document.querySelector("#patina-rpm-state"),
       needle: document.querySelector("#patina-rpm-needle"),
@@ -52,7 +54,12 @@
   let windHeld = false;
   let pressure = 18;
   let charge = 0;
-  let flywheelRpm = 0;
+  let brassFlywheelSpeed = 0;
+  let patinaFlywheelSpeed = 0;
+  let brassFlywheelRpm = 0;
+  let patinaFlywheelRpm = 0;
+  let brassFlywheelAngle = 0;
+  let patinaFlywheelAngle = 0;
   let timeLeft = LEVELS[selectedLevel].seconds;
   let rotorAngle = 0;
   let rotorSpeed = .12;
@@ -122,13 +129,14 @@
     windControl.classList.toggle("is-held", windHeld);
     windControl.classList.toggle("is-strong", pressure >= 75);
     pulseControl.classList.toggle("is-charged", pressure >= 30 && active);
-    const progress = Math.max(0, Math.min(1, flywheelRpm / RPM_REDLINE));
-    const needleRotation = `${-90 + progress * 180}deg`;
-    const inSafeRange = flywheelRpm >= RPM_SAFE_MIN && flywheelRpm <= RPM_SAFE_MAX;
-    const atRedline = flywheelRpm >= RPM_REDLINE;
-    const state = atRedline ? "REDLINE" : inSafeRange ? "SAFE" : flywheelRpm > RPM_SAFE_MAX ? "HIGH" : "LOW";
     rpmGauges.forEach((gauge) => {
-      gauge.value.textContent = String(Math.round(flywheelRpm));
+      const rpm = gauge.side === "brass" ? brassFlywheelRpm : patinaFlywheelRpm;
+      const progress = Math.max(0, Math.min(1, rpm / RPM_REDLINE));
+      const needleRotation = `${-90 + progress * 180}deg`;
+      const inSafeRange = rpm >= RPM_SAFE_MIN && rpm <= RPM_SAFE_MAX;
+      const atRedline = rpm >= RPM_REDLINE;
+      const state = atRedline ? "REDLINE" : inSafeRange ? "SAFE" : rpm > RPM_SAFE_MAX ? "HIGH" : "LOW";
+      gauge.value.textContent = String(Math.round(rpm));
       gauge.state.textContent = state;
       gauge.needle.style.transform = `rotate(${needleRotation})`;
       gauge.element.classList.toggle("is-safe", inSafeRange);
@@ -200,7 +208,12 @@
     windHeld = false;
     pressure = 18;
     charge = 0;
-    flywheelRpm = 0;
+    brassFlywheelSpeed = 0;
+    patinaFlywheelSpeed = 0;
+    brassFlywheelRpm = 0;
+    patinaFlywheelRpm = 0;
+    brassFlywheelAngle = 0;
+    patinaFlywheelAngle = 0;
     timeLeft = LEVELS[selectedLevel].seconds;
     rotorAngle = 0;
     rotorSpeed = .12;
@@ -435,7 +448,7 @@
     context.restore();
   }
 
-  function drawFlywheelCoupling(cx, cy, radius, motion) {
+  function drawFlywheelCoupling(cx, cy, radius, brassRotation, patinaRotation) {
     const wheelRadius = radius * .29;
     const offset = radius * .31;
     const wheelY = cy + radius * .47;
@@ -495,9 +508,8 @@
     }
     context.restore();
 
-    const rotation = motion * FLYWHEEL_RATIO;
-    drawFlywheel(leftX, wheelY, wheelRadius, rotation, brass, 7, "#f2dc9b");
-    drawFlywheel(rightX, wheelY, wheelRadius, rotation, patina, 9, "#a8e1c5");
+    drawFlywheel(leftX, wheelY, wheelRadius, brassRotation, brass, 7, "#f2dc9b");
+    drawFlywheel(rightX, wheelY, wheelRadius, patinaRotation, patina, 9, "#a8e1c5");
 
     context.save();
     context.fillStyle = "#c5ad7c";
@@ -557,7 +569,13 @@
     }
     context.restore();
 
-    drawFlywheelCoupling(cx, cy, radius, motion);
+    drawFlywheelCoupling(
+      cx,
+      cy,
+      radius,
+      brassFlywheelAngle,
+      patinaFlywheelAngle
+    );
 
     context.save();
     context.translate(cx, rotorY);
@@ -672,7 +690,13 @@
     const targetSpeed = windHeld ? 1.3 + pressure / 42 : .12 + pressure / 220;
     rotorSpeed += (targetSpeed - rotorSpeed) * Math.min(1, delta * (windHeld ? 3.4 : 1.8));
     rotorAngle += delta * rotorSpeed;
-    flywheelRpm = rotorSpeed * FLYWHEEL_RATIO * 60 / (Math.PI * 2);
+    const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
+    brassFlywheelSpeed = rotorSpeed * FLYWHEEL_DRIVE_RATIOS.brass * motionScale;
+    patinaFlywheelSpeed = rotorSpeed * FLYWHEEL_DRIVE_RATIOS.patina * motionScale;
+    brassFlywheelRpm = brassFlywheelSpeed * 60 / (Math.PI * 2);
+    patinaFlywheelRpm = patinaFlywheelSpeed * 60 / (Math.PI * 2);
+    brassFlywheelAngle += delta * brassFlywheelSpeed;
+    patinaFlywheelAngle += delta * patinaFlywheelSpeed;
     burst = Math.max(0, burst - delta * 1.45);
     updateReadouts();
     drawScene(timestamp);
