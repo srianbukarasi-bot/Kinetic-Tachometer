@@ -21,7 +21,7 @@
     {
       kicker: "LESSON COMPLETE",
       heading: "Workshop open.",
-      instruction: "Align both dials at 30–60 RPM. Lulls slow the wheels; above 70 RPM ends the run. Trim with + / −."
+      instruction: "Align both dials at 30–60 RPM. Lulls slow wheels; above 70 ends the run. Gravity turns 90° CW every 5 actions."
     }
   ];
   const TUTORIAL_GUST_SECONDS = 6;
@@ -29,6 +29,13 @@
   const TUTORIAL_GUST_BOOST = 1.25;
   const TUTORIAL_LULL_BOOST = .12;
   const TUTORIAL_LULL_DRAG = .28;
+  const ACTIONS_PER_GRAVITY_SHIFT = 5;
+  const GRAVITY_DIRECTIONS = [
+    { name: "DOWN", arrow: "↓", x: 0, y: 1 },
+    { name: "LEFT", arrow: "←", x: -1, y: 0 },
+    { name: "UP", arrow: "↑", x: 0, y: -1 },
+    { name: "RIGHT", arrow: "→", x: 1, y: 0 }
+  ];
   const FLYWHEEL_DRIVE_RATIOS = { brass: 2.1, patina: 2.1 };
   const FLYWHEEL_DRIVE_RESPONSE = 6;
   const SHAFT_COUPLING_RESPONSE = 3;
@@ -52,6 +59,9 @@
   const alignmentStatus = document.querySelector("#alignment-status");
   const alignmentReadout = document.querySelector(".alignment-readout");
   const alignmentPips = [...document.querySelectorAll(".alignment-pips i")];
+  const gravityIndicator = document.querySelector("#gravity-indicator");
+  const gravityDirection = document.querySelector("#gravity-direction");
+  const gravityActionCount = document.querySelector("#gravity-action-count");
   const windValue = document.querySelector("#wind-value");
   const windMeter = document.querySelector("#wind-meter");
   const windPhaseHint = document.querySelector("#wind-phase-hint");
@@ -114,6 +124,9 @@
   let tutorialElapsed = 0;
   let tutorialWindPhase = "gust";
   let tutorialPhaseRemaining = TUTORIAL_GUST_SECONDS;
+  let gravityDirectionIndex = 0;
+  let gravityVector = GRAVITY_DIRECTIONS[0];
+  let actionsSinceGravityShift = 0;
   let rotorAngle = 0;
   let rotorSpeed = .12;
   let lastFrame = 0;
@@ -144,6 +157,7 @@
           <li><b>02</b><span>Hold <strong>W</strong> / <strong>↑</strong> or <strong>Catch Wind</strong> to accelerate. Hold <strong>S</strong> / <strong>↓</strong> or <strong>Brake Shaft</strong> to reduce speed.</span></li>
           <li><b>03</b><span>Align both gauges: each must stay in the <strong>30–60 RPM</strong> safe band. Trim with <strong>− / +</strong> (A/D brass, J/L patina).</span></li>
           <li><b>04</b><span>Above <strong>70 RPM</strong> is redline and ends the run. Catch wind while aligned to charge, then tap <strong>Space</strong> to pulse.</span></li>
+          <li><b>05</b><span>In Level 1, every fifth control activation rotates gravity <strong>90° clockwise</strong>. Holding a control counts once.</span></li>
         </ol>`;
       return;
     }
@@ -217,6 +231,16 @@
       : "WIND LULL — FLYWHEEL MOMENTUM FADES");
   }
 
+  function registerPlayerAction() {
+    if (!LEVELS[selectedLevel].tutorial) return false;
+    actionsSinceGravityShift += 1;
+    if (actionsSinceGravityShift < ACTIONS_PER_GRAVITY_SHIFT) return false;
+    actionsSinceGravityShift = 0;
+    gravityDirectionIndex = (gravityDirectionIndex + 1) % GRAVITY_DIRECTIONS.length;
+    gravityVector = GRAVITY_DIRECTIONS[gravityDirectionIndex];
+    return true;
+  }
+
   function setAccent(accent) {
     document.body.classList.remove("accent-teal", "accent-copper");
     if (accent === "teal") document.body.classList.add("accent-teal");
@@ -247,6 +271,9 @@
     windPhaseHint.classList.toggle("is-gust", isTutorial && tutorialWindPhase === "gust" && tutorialPhaseRemaining > 2);
     windPhaseHint.classList.toggle("is-warning", isTutorial && tutorialWindPhase === "gust" && tutorialPhaseRemaining <= 2);
     windPhaseHint.classList.toggle("is-lull", isTutorial && tutorialWindPhase === "lull");
+    gravityIndicator.hidden = !isTutorial;
+    gravityDirection.textContent = `${gravityVector.name} ${gravityVector.arrow}`;
+    gravityActionCount.textContent = `${actionsSinceGravityShift} / ${ACTIONS_PER_GRAVITY_SHIFT} · NEXT 90° CW`;
     windControl.classList.toggle("is-held", windHeld);
     windControl.classList.toggle("is-strong", pressure >= 75);
     brakeControl.classList.toggle("is-held", brakeHeld);
@@ -315,9 +342,12 @@
     const nextTrim = Math.max(-RPM_TRIM_LIMIT, Math.min(RPM_TRIM_LIMIT, currentTrim + delta));
     if (side === "brass") brassFlywheelTrim = nextTrim;
     else patinaFlywheelTrim = nextTrim;
+    const gravityShifted = registerPlayerAction();
     updateReadouts();
     const label = side === "brass" ? "BRASS" : "PATINA";
-    showToast(`${label} TRIM ${nextTrim >= 0 ? "+" : ""}${nextTrim} RPM`);
+    showToast(gravityShifted
+      ? `GRAVITY SHIFT — ${gravityVector.name} ${gravityVector.arrow}`
+      : `${label} TRIM ${nextTrim >= 0 ? "+" : ""}${nextTrim} RPM`);
   }
 
   function gaugeArcPath(start, end) {
@@ -352,13 +382,17 @@
   function setWindHeld(held) {
     if (!active || windHeld === held) return;
     windHeld = held;
+    const gravityShifted = held && registerPlayerAction();
     updateReadouts();
+    if (gravityShifted) showToast(`GRAVITY SHIFT — ${gravityVector.name} ${gravityVector.arrow}`);
   }
 
   function setBrakeHeld(held) {
     if (!active || brakeHeld === held) return;
     brakeHeld = held;
+    const gravityShifted = held && registerPlayerAction();
     updateReadouts();
+    if (gravityShifted) showToast(`GRAVITY SHIFT — ${gravityVector.name} ${gravityVector.arrow}`);
   }
 
   function showToast(message) {
@@ -432,6 +466,9 @@
     tutorialElapsed = 0;
     tutorialWindPhase = LEVELS[selectedLevel].tutorial ? "gust" : "normal";
     tutorialPhaseRemaining = LEVELS[selectedLevel].tutorial ? TUTORIAL_GUST_SECONDS : 0;
+    gravityDirectionIndex = 0;
+    gravityVector = GRAVITY_DIRECTIONS[gravityDirectionIndex];
+    actionsSinceGravityShift = 0;
     rotorAngle = 0;
     rotorSpeed = .12;
     initializeFlywheelSpeeds();

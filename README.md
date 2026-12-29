@@ -19,6 +19,7 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - Hold **W** or **Up Arrow** (or **Catch the Wind**) to accelerate the shaft and both flywheels.
 - Hold **S** or **Down Arrow** (or **Brake Shaft**) to reduce speed; momentum carries through a smooth coast.
 - In Level 1, 6-second gusts strengthen acceleration. 4-second lulls weaken the drive and add shaft drag, gradually bleeding flywheel RPM; the wind panel warns when a lull is approaching.
+- In Level 1, each wind/brake activation or trim press counts once; every fifth action rotates the displayed gravity direction 90° clockwise. Holding a control counts once, not every frame.
 - Use **− / +** below each RPM gauge to trim its wheel by 5 RPM (**A/D** for brass, **J/L** for patina).
 - Trimming one wheel transfers torque through the shared shaft, nudging the other wheel and loading the common drive.
 - Align both tachometers with each wheel in the **30–60 RPM** safe band while catching wind to charge the core.
