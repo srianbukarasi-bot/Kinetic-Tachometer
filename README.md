@@ -20,7 +20,7 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - Hold **S** or **Down Arrow** (or **Brake Shaft**) to reduce speed; momentum carries through a smooth coast.
 - Level 1 has a gentler drive response. Its 6-second gusts boost shaft acceleration; 4-second lulls weaken the drive and add shaft drag, gradually bleeding flywheel RPM. The wind panel warns when a lull is approaching.
 - Level 2 starts with 45% wind pressure and cycles through 4-second surges and 4-second lulls. A visible band moves left to right across the flywheels: amber gusts boost the wheel they cross, while the orange stall front briefly drains momentum. The front begins off-screen and the HUD warns before a lull, leaving time to brake or trim.
-- In Level 1, each wind/brake activation, trim press, or pulse counts once; every fifth action rotates the displayed gravity direction 90° clockwise. Holding a control counts once, not every frame.
+- In Level 1, each wind/brake activation, trim press, or valid pulse counts once; every fifth action rotates gravity 90° clockwise. The shifted gravity changes counterweight torque on the shared shaft and bends the aether-particle drift in that direction. Holding a control counts once, not every frame.
 - Use **− / +** below each RPM gauge to trim its wheel by 5 RPM (**A/D** for brass, **J/L** for patina).
 - Trimming one wheel transfers torque through the shared shaft, nudging the other wheel and loading the common drive.
 - Align both tachometers with each wheel in the **30–60 RPM** safe band while catching wind to charge the core.

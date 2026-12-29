@@ -39,6 +39,8 @@
   const FINALE_DRIVE_SCALE = .82;
   const FINALE_ZONE_BOOST = .12;
   const FINALE_ZONE_STALL = 9;
+  const GRAVITY_TORQUE_ACCELERATION = .18;
+  const GRAVITY_PARTICLE_ACCELERATION = .012;
   const ACTIONS_PER_GRAVITY_SHIFT = 5;
   const GRAVITY_DIRECTIONS = [
     { name: "DOWN", arrow: "↓", x: 0, y: 1 },
@@ -173,7 +175,7 @@
           <li><b>02</b><span>Hold <strong>W</strong> / <strong>↑</strong> or <strong>Catch Wind</strong> to accelerate. Hold <strong>S</strong> / <strong>↓</strong> or <strong>Brake Shaft</strong> to reduce speed.</span></li>
           <li><b>03</b><span>Align both gauges: each must stay in the <strong>30–60 RPM</strong> safe band. Trim with <strong>− / +</strong> (A/D brass, J/L patina).</span></li>
           <li><b>04</b><span>Above <strong>70 RPM</strong> is redline and ends the run. Charge the core to 100 before time runs out; pulse with <strong>Space</strong>.</span></li>
-          <li><b>05</b><span>In Level 1, every fifth control activation rotates gravity <strong>90° clockwise</strong>. Holding a control counts once.</span></li>
+          <li><b>05</b><span>In Level 1, every fifth player action rotates gravity <strong>90° clockwise</strong>. The counterweights then load or assist the shaft as they turn, and the aether drift follows gravity. Holding a control counts once.</span></li>
           <li><b>06</b><span><strong>Level 2</strong> starts under pressure. A moving amber gust boosts the wheel it crosses; the orange stall front briefly drains momentum. Watch its path and the phase warning, then brake or trim as needed.</span></li>
         </ol>`;
       return;
@@ -271,6 +273,10 @@
     gravityDirectionIndex = (gravityDirectionIndex + 1) % GRAVITY_DIRECTIONS.length;
     gravityVector = GRAVITY_DIRECTIONS[gravityDirectionIndex];
     return true;
+  }
+
+  function getGravityTorque(angle) {
+    return gravityVector.y * Math.cos(angle) - gravityVector.x * Math.sin(angle);
   }
 
   function setAccent(accent) {
@@ -602,7 +608,9 @@
       y: Math.random() * height,
       size: .7 + Math.random() * 1.7,
       phase: Math.random() * Math.PI * 2,
-      speed: .18 + Math.random() * .75
+      speed: .18 + Math.random() * .75,
+      gravityX: 0,
+      gravityY: 0
     }));
   }
 
@@ -773,12 +781,26 @@
 
     particles.forEach((particle) => {
       if (!reducedMotion) {
+        const gravityActive = LEVELS[selectedLevel].tutorial;
+        if (gravityActive) {
+          particle.gravityX = (particle.gravityX + gravityVector.x * GRAVITY_PARTICLE_ACCELERATION) * .985;
+          particle.gravityY = (particle.gravityY + gravityVector.y * GRAVITY_PARTICLE_ACCELERATION) * .985;
+        } else {
+          particle.gravityX *= .94;
+          particle.gravityY *= .94;
+        }
         particle.x += particle.speed * (18 + pressure * .42);
-        particle.y += Math.sin(movement * 110 + particle.phase) * .19;
+        particle.x += particle.gravityX;
+        particle.y += Math.sin(movement * 110 + particle.phase) * .19 + particle.gravityY;
         if (particle.x > width + 3) {
           particle.x = -3;
           particle.y = Math.random() * height * .76;
+        } else if (particle.x < -3) {
+          particle.x = width + 3;
+          particle.y = Math.random() * height * .76;
         }
+        if (particle.y > height + 3) particle.y = -3;
+        else if (particle.y < -3) particle.y = height + 3;
       }
       const glow = .18 + (Math.sin(now * .001 + particle.phase) + 1) * .2;
       context.globalAlpha = reducedMotion ? .3 : glow;
@@ -1139,7 +1161,10 @@
     const shaftDrag = .22 + rotorSpeed * .12 + lullDrag;
     const flywheelLoad = (brassFlywheelRpm + patinaFlywheelRpm) * SHAFT_FLYWHEEL_LOAD;
     const brakeDeceleration = brakeHeld ? 5.5 : 0;
-    rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - flywheelLoad - brakeDeceleration) * delta));
+    const gravityTorque = isTutorial
+      ? GRAVITY_TORQUE_ACCELERATION * (getGravityTorque(brassFlywheelAngle) + getGravityTorque(patinaFlywheelAngle))
+      : 0;
+    rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - flywheelLoad - brakeDeceleration + gravityTorque) * delta));
     rotorAngle += delta * rotorSpeed;
     updateTutorialProgress();
     updateFlywheelSpeeds(delta);
