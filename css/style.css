@@ -507,6 +507,20 @@ h2 { font-size: 32px; line-height: 1.04; font-weight: 500; }
 .redline-warning { position: absolute; z-index: 3; top: 76px; left: 50%; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 9px 13px; border: 1px solid #ff755e; color: #ffe2dc; background: #321812ed; box-shadow: 0 0 18px #ff755e66; font: 9px var(--mono); letter-spacing: .07em; text-align: center; transform: translateX(-50%); pointer-events: none; }
 .redline-warning[hidden] { display: none; }
 .redline-warning::before { content: "!"; width: 15px; height: 15px; display: grid; flex: 0 0 15px; place-items: center; border: 1px solid #ff755e; border-radius: 50%; color: #ff9a89; font-weight: 700; }
+.run-result { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; padding: 24px; background: #0c0f0ee8; backdrop-filter: blur(7px); }
+.run-result[hidden] { display: none; }
+.run-result-card { width: min(430px, 100%); padding: 28px; border: 1px solid #d2aa62; background: linear-gradient(145deg, #1d1b16, #111512); box-shadow: 0 18px 60px #000b, inset 0 1px #fff1; text-align: center; }
+.run-result.is-victory .run-result-card { border-color: var(--steam); box-shadow: 0 0 26px #73b5a733, 0 18px 60px #000b; }
+.run-result-card > p { margin: 0 0 10px; color: var(--brass); font: 8px var(--mono); letter-spacing: .2em; }
+.run-result-card h2 { margin: 0 0 12px; color: #f0dfc0; font: 500 26px Georgia, "Times New Roman", serif; letter-spacing: .02em; }
+.run-result.is-victory .run-result-card h2 { color: var(--steam); }
+#run-result-message { margin: 0 auto 20px; color: #b7ad9a; font: 10px/1.6 var(--mono); }
+.run-result-actions { display: grid; gap: 8px; }
+.result-button { min-height: 41px; padding: 10px 14px; border: 1px solid #8e754e; font: 9px var(--mono); letter-spacing: .08em; cursor: pointer; }
+.result-primary { color: #17130f; border-color: var(--brass); background: var(--brass); }
+.result-secondary { color: #d7c6a6; background: #201f19; }
+.result-button:hover { filter: brightness(1.12); }
+.result-button:focus-visible { outline: 2px solid var(--steam); outline-offset: 3px; }
 .flywheel-gauges { position: absolute; inset: 0; pointer-events: none; }
 .rpm-gauge {
   position: absolute;
@@ -629,6 +643,8 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .scene-top-status i { width: 5px; height: 5px; }
   .scene-menu-button { padding: 7px 8px; font-size: 7px; white-space: nowrap; }
   .redline-warning { top: 59px; gap: 6px; padding: 7px 9px; font-size: 7px; letter-spacing: .04em; }
+  .run-result { padding: 16px; }
+  .run-result-card { padding: 22px 18px; }
   .scene-title { top: 79px; left: 15px; }
   .scene-title > p { max-width: 155px; margin-bottom: 8px; font-size: 6px; letter-spacing: .1em; }
   .scene-title h1 { font-size: 29px; }

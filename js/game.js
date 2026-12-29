@@ -2,7 +2,7 @@
   "use strict";
 
   const LEVELS = {
-    level1: { label: "LEVEL 1", seconds: null, detail: "Untimed tutorial · gust / lull cycles", tutorial: true },
+    level1: { label: "LEVEL 1", seconds: 75, detail: "Guided workshop · 75 sec", tutorial: true },
     standard: { label: "STANDARD", seconds: 35, detail: "Balanced · 35 sec" },
     endurance: { label: "ENDURANCE", seconds: 45, detail: "Relaxed · 45 sec" },
     sprint: { label: "TIME ATTACK", seconds: 25, detail: "Fierce · 25 sec" }
@@ -21,7 +21,7 @@
     {
       kicker: "LESSON COMPLETE",
       heading: "Workshop open.",
-      instruction: "Align both dials at 30–60 RPM. Lulls slow wheels; above 70 ends the run. Gravity turns 90° CW every 5 actions."
+      instruction: "Align both at 30–60 RPM and hold wind to charge. Pulse with pressure; above 70 RPM ends the run."
     }
   ];
   const TUTORIAL_GUST_SECONDS = 6;
@@ -29,6 +29,7 @@
   const TUTORIAL_GUST_BOOST = 1.25;
   const TUTORIAL_LULL_BOOST = .12;
   const TUTORIAL_LULL_DRAG = .28;
+  const TUTORIAL_DRIVE_SCALE = .45;
   const ACTIONS_PER_GRAVITY_SHIFT = 5;
   const GRAVITY_DIRECTIONS = [
     { name: "DOWN", arrow: "↓", x: 0, y: 1 },
@@ -78,6 +79,12 @@
   const sceneToast = document.querySelector("#scene-toast");
   const redlineWarning = document.querySelector("#redline-warning");
   const sceneLevel = document.querySelector("#scene-level");
+  const runResult = document.querySelector("#run-result");
+  const runResultTitle = document.querySelector("#run-result-title");
+  const runResultMessage = document.querySelector("#run-result-message");
+  const nextLevelButton = document.querySelector("#next-level");
+  const retryRunButton = document.querySelector("#retry-run");
+  const resultGarageButton = document.querySelector("#result-garage");
   const rpmGauges = [
     {
       element: document.querySelector("#brass-rpm-gauge"),
@@ -153,10 +160,10 @@
         <p class="info-kicker">FIELD MANUAL / QUICK START</p>
         <p class="info-title">Wake the sculpture.</p>
         <ol class="howto-list">
-          <li><b>01</b><span>Choose <strong>Level 1</strong> for an untimed workshop with guided wind gusts and lulls.</span></li>
+          <li><b>01</b><span>Choose <strong>Level 1</strong> for a guided 75-second workshop trial with gust and lull cycles.</span></li>
           <li><b>02</b><span>Hold <strong>W</strong> / <strong>↑</strong> or <strong>Catch Wind</strong> to accelerate. Hold <strong>S</strong> / <strong>↓</strong> or <strong>Brake Shaft</strong> to reduce speed.</span></li>
           <li><b>03</b><span>Align both gauges: each must stay in the <strong>30–60 RPM</strong> safe band. Trim with <strong>− / +</strong> (A/D brass, J/L patina).</span></li>
-          <li><b>04</b><span>Above <strong>70 RPM</strong> is redline and ends the run. Catch wind while aligned to charge, then tap <strong>Space</strong> to pulse.</span></li>
+          <li><b>04</b><span>Above <strong>70 RPM</strong> is redline and ends the run. Charge the core to 100 before time runs out; pulse with <strong>Space</strong>.</span></li>
           <li><b>05</b><span>In Level 1, every fifth control activation rotates gravity <strong>90° clockwise</strong>. Holding a control counts once.</span></li>
         </ol>`;
       return;
@@ -197,9 +204,13 @@
   function setTutorialStep(step) {
     tutorialStep = step;
     updateTutorialGuide();
+    if (step === 2) pulseControl.disabled = false;
+    updateReadouts();
     objectiveCopy.textContent = step === 1
       ? "Wind caught. Release it, then use the brake to slow both wheels."
-      : "Basic controls learned. Practice at your pace in the workshop.";
+      : step === 2
+        ? "Basic controls learned. Align, charge, and pulse before the workshop clock runs out."
+        : objectiveCopy.textContent;
   }
 
   function updateTutorialProgress() {
@@ -250,14 +261,17 @@
 
   function updateReadouts() {
     const isTutorial = LEVELS[selectedLevel].tutorial;
+    const tutorialLessonComplete = !isTutorial || tutorialStep >= 2;
     windValue.textContent = `${Math.round(pressure)}%`;
     windMeter.style.width = `${pressure}%`;
     chargeValue.textContent = `${Math.round(charge)}%`;
     chargeMeter.style.width = `${charge}%`;
     timerLabel.textContent = isTutorial ? "WORKSHOP CLOCK" : "TIME TO DUSK";
-    timerReadout.textContent = isTutorial ? "NO LIMIT" : Math.max(0, timeLeft).toFixed(1);
-    chargeHint.textContent = isTutorial ? "DISABLED DURING TUTORIAL" : "AMBER LUMEN RESERVE";
-    timerHint.textContent = isTutorial ? "PRACTICE AT YOUR PACE" : "CHARGE THE HEART BEFORE NIGHTFALL";
+    timerReadout.textContent = Math.max(0, timeLeft).toFixed(1);
+    chargeHint.textContent = tutorialLessonComplete ? "AMBER LUMEN RESERVE" : "COMPLETE CONTROL LESSON FIRST";
+    timerHint.textContent = isTutorial
+      ? tutorialLessonComplete ? "CHARGE CORE BEFORE CLOCK RUNS OUT" : "LEARN WIND AND BRAKE CONTROLS"
+      : "CHARGE THE HEART BEFORE NIGHTFALL";
     if (isTutorial) {
       const countdown = Math.max(1, Math.ceil(tutorialPhaseRemaining));
       windPhaseHint.textContent = tutorialWindPhase === "gust"
@@ -277,7 +291,7 @@
     windControl.classList.toggle("is-held", windHeld);
     windControl.classList.toggle("is-strong", pressure >= 75);
     brakeControl.classList.toggle("is-held", brakeHeld);
-    pulseControl.classList.toggle("is-charged", pressure >= 30 && active && !isTutorial);
+    pulseControl.classList.toggle("is-charged", pressure >= 30 && active && tutorialLessonComplete);
     let safeCount = 0;
     const redlineDetails = [];
     rpmGauges.forEach((gauge) => {
@@ -403,7 +417,8 @@
   }
 
   function pulseCore() {
-    if (!active || LEVELS[selectedLevel].tutorial) return;
+    if (!active) return;
+    if (LEVELS[selectedLevel].tutorial && tutorialStep < 2) return;
     if (!flywheelsAligned()) {
       objectiveCopy.textContent = "Align both tachometers in the green safe band first.";
       showToast("ALIGN BOTH TACHOMETERS");
@@ -414,6 +429,7 @@
       showToast("MORE WIND REQUIRED");
       return;
     }
+    registerPlayerAction();
     const boost = Math.min(12, 6 + pressure * 0.055);
     charge = Math.min(100, charge + boost);
     pressure = Math.max(0, pressure - 27);
@@ -437,12 +453,21 @@
       : failureReason === "redline"
         ? `${getOverRedlineDetails().join(" / ")} exceeded the 70 RPM redline. Run ended.`
         : "Nightfall. Return to the garage and try again.";
+    runResult.classList.toggle("is-victory", won);
+    runResultTitle.textContent = won
+      ? selectedLevel === "level1" ? "WORKSHOP COMPLETE" : "ENGINE AWAKENED"
+      : failureReason === "redline" ? "REDLINE FAILURE" : "TIME EXPIRED";
+    runResultMessage.textContent = objectiveCopy.textContent;
+    nextLevelButton.hidden = !won || selectedLevel !== "level1";
+    retryRunButton.textContent = `RETRY ${LEVELS[selectedLevel].label}`;
+    runResult.hidden = false;
     if (failureReason === "redline") {
       window.clearTimeout(toastTimeout);
       sceneToast.classList.remove("show");
     } else {
       showToast(won ? "ENGINE AWAKENED" : "THE WIND HAS GONE");
     }
+    (nextLevelButton.hidden ? retryRunButton : nextLevelButton).focus({ preventScroll: true });
   }
 
   function startRun() {
@@ -469,6 +494,7 @@
     gravityDirectionIndex = 0;
     gravityVector = GRAVITY_DIRECTIONS[gravityDirectionIndex];
     actionsSinceGravityShift = 0;
+    runResult.hidden = true;
     rotorAngle = 0;
     rotorSpeed = .12;
     initializeFlywheelSpeeds();
@@ -478,7 +504,7 @@
     gameView.hidden = false;
     sceneLevel.textContent = LEVELS[selectedLevel].label;
     objectiveCopy.textContent = LEVELS[selectedLevel].tutorial
-      ? "Welcome to the workshop. Follow the control prompts."
+      ? "Follow the prompts, then charge the core before time runs out."
       : "Gather the wind. Awaken the engine.";
     windControl.disabled = false;
     brakeControl.disabled = false;
@@ -494,6 +520,7 @@
     active = false;
     windHeld = false;
     brakeHeld = false;
+    runResult.hidden = true;
     windControl.classList.remove("is-held");
     brakeControl.classList.remove("is-held");
     mainMenu.hidden = false;
@@ -505,6 +532,13 @@
     showMenuInfo("home");
     updateTutorialGuide();
     menuButtons.forEach((button) => button.classList.toggle("selected", button.dataset.menuAction === "play"));
+  }
+
+  function startNextLevel() {
+    if (active || selectedLevel !== "level1" || charge < 100) return;
+    selectedLevel = "standard";
+    localStorage.setItem("kineticLevel", selectedLevel);
+    startRun();
   }
 
   function resizeCanvas() {
@@ -953,7 +987,9 @@
     } else {
       pressure = Math.max(0, pressure - delta * 8);
     }
-    const windAcceleration = windHeld ? (2.3 + pressure * .024) * windFactor : 0;
+    const windAcceleration = windHeld
+      ? (2.3 + pressure * .024) * windFactor * (isTutorial ? TUTORIAL_DRIVE_SCALE : 1)
+      : 0;
     const lullDrag = isTutorial && tutorialWindPhase === "lull" ? TUTORIAL_LULL_DRAG : 0;
     const shaftDrag = .22 + rotorSpeed * .12 + lullDrag;
     const flywheelLoad = (brassFlywheelRpm + patinaFlywheelRpm) * SHAFT_FLYWHEEL_LOAD;
@@ -964,7 +1000,7 @@
     updateFlywheelSpeeds(delta);
     brassFlywheelAngle += delta * brassFlywheelSpeed;
     patinaFlywheelAngle += delta * patinaFlywheelSpeed;
-    if (windHeld && !LEVELS[selectedLevel].tutorial && flywheelsAligned()) {
+    if (windHeld && flywheelsAligned() && (!LEVELS[selectedLevel].tutorial || tutorialStep >= 2)) {
       charge = Math.min(100, charge + delta * (1.8 + pressure * .052));
     }
     burst = Math.max(0, burst - delta * 1.45);
@@ -1012,6 +1048,9 @@
   brakeControl.addEventListener("pointercancel", () => setBrakeHeld(false));
   brakeControl.addEventListener("lostpointercapture", () => setBrakeHeld(false));
   pulseControl.addEventListener("click", pulseCore);
+  nextLevelButton.addEventListener("click", startNextLevel);
+  retryRunButton.addEventListener("click", startRun);
+  resultGarageButton.addEventListener("click", returnToMenu);
   flywheelGauges.addEventListener("click", (event) => {
     const control = event.target.closest("[data-wheel]");
     if (control) adjustFlywheel(control.dataset.wheel, Number(control.dataset.adjust) * RPM_TRIM_STEP);

@@ -188,6 +188,18 @@
         </div>
         <div class="redline-warning" id="redline-warning" role="alert" aria-live="assertive" hidden></div>
         <div class="scene-toast" id="scene-toast" role="status" aria-live="polite"></div>
+        <section class="run-result" id="run-result" role="dialog" aria-modal="true" aria-labelledby="run-result-title" aria-describedby="run-result-message" hidden>
+          <div class="run-result-card">
+            <p>TRIAL REPORT</p>
+            <h2 id="run-result-title">WORKSHOP COMPLETE</h2>
+            <div id="run-result-message"></div>
+            <div class="run-result-actions">
+              <button class="result-button result-primary" id="next-level" type="button" hidden>NEXT LEVEL — STANDARD</button>
+              <button class="result-button result-primary" id="retry-run" type="button">RETRY LEVEL 1</button>
+              <button class="result-button result-secondary" id="result-garage" type="button">RETURN TO GARAGE</button>
+            </div>
+          </div>
+        </section>
       </section>
 
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
