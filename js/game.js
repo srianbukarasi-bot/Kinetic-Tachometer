@@ -131,6 +131,8 @@
   let selectedLevel = localStorage.getItem("kineticLevel") || "standard";
   if (!LEVELS[selectedLevel]) selectedLevel = "standard";
   let currentRunLevel = selectedLevel;
+  let musicMuted = localStorage.getItem("kineticMuteMusic") === "true";
+  let effectsMuted = localStorage.getItem("kineticMuteEffects") === "true";
   let active = false;
   let windHeld = false;
   let brakeHeld = false;
@@ -167,6 +169,238 @@
   let height = 0;
   let pixelRatio = 1;
   let particles = [];
+  let redlineSoundActive = false;
+
+  function createAudioSystem() {
+    let audioContext = null;
+    let musicBus = null;
+    let effectsBus = null;
+    let musicFilter = null;
+    let musicLead = null;
+    let musicLeadGain = null;
+    let musicBass = null;
+    let musicStepTimer = null;
+    let musicStep = 0;
+    let unavailableReported = false;
+    const wheelVoices = [];
+    const effectVoices = new Map();
+    const leadNotes = [220, 261.63, 329.63, 293.66, 196, 246.94, 293.66, 246.94];
+    const bassNotes = [55, 65.41, 49, 58.27];
+    const effects = {
+      acceleration: { notes: [150], ends: [490], type: "sawtooth", duration: .3, volume: .1 },
+      warning: { notes: [880, 660], ends: [660, 440], type: "square", duration: .34, volume: .08 },
+      gravity: { notes: [392, 587], ends: [523, 784], type: "sine", duration: .42, volume: .11 },
+      gust: { notes: [196, 294], ends: [392, 588], type: "triangle", duration: .38, volume: .075 },
+      lull: { notes: [392, 262], ends: [174, 116], type: "sine", duration: .45, volume: .075 },
+      win: { notes: [392, 494, 587], ends: [523, 659, 784], type: "triangle", duration: .85, volume: .12 },
+      lose: { notes: [247, 185, 138], ends: [165, 124, 92], type: "sawtooth", duration: .78, volume: .1 }
+    };
+
+    function reportAudioError(message, error) {
+      if (unavailableReported) return;
+      unavailableReported = true;
+      console.error(message, error || "");
+    }
+
+    function ensureAudioGraph() {
+      if (audioContext) return true;
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        reportAudioError("Web Audio is unavailable; Kinetic Tachometer will run without audio.");
+        return false;
+      }
+
+      try {
+        audioContext = new AudioContextConstructor();
+      } catch (error) {
+        reportAudioError("Unable to initialize Kinetic Tachometer audio.", error);
+        return false;
+      }
+
+      musicBus = audioContext.createGain();
+      musicBus.gain.value = 0;
+      musicBus.connect(audioContext.destination);
+      effectsBus = audioContext.createGain();
+      effectsBus.gain.value = 0;
+      effectsBus.connect(audioContext.destination);
+
+      musicFilter = audioContext.createBiquadFilter();
+      musicFilter.type = "lowpass";
+      musicFilter.frequency.value = 680;
+      musicFilter.Q.value = .65;
+      musicFilter.connect(musicBus);
+
+      const drone = audioContext.createOscillator();
+      const droneGain = audioContext.createGain();
+      drone.type = "sawtooth";
+      drone.frequency.value = 55;
+      droneGain.gain.value = .1;
+      drone.connect(droneGain);
+      droneGain.connect(musicFilter);
+      drone.start();
+
+      musicBass = audioContext.createOscillator();
+      const bassGain = audioContext.createGain();
+      musicBass.type = "triangle";
+      musicBass.frequency.value = bassNotes[0];
+      bassGain.gain.value = .12;
+      musicBass.connect(bassGain);
+      bassGain.connect(musicFilter);
+      musicBass.start();
+
+      musicLead = audioContext.createOscillator();
+      musicLeadGain = audioContext.createGain();
+      musicLead.type = "triangle";
+      musicLead.frequency.value = leadNotes[0];
+      musicLeadGain.gain.value = .0001;
+      musicLead.connect(musicLeadGain);
+      musicLeadGain.connect(musicFilter);
+      musicLead.start();
+
+      [0, 1].forEach((wheelIndex) => {
+        const oscillator = audioContext.createOscillator();
+        const filter = audioContext.createBiquadFilter();
+        const gain = audioContext.createGain();
+        oscillator.type = "sawtooth";
+        oscillator.frequency.value = 90 + wheelIndex * 12;
+        filter.type = "bandpass";
+        filter.frequency.value = 260;
+        filter.Q.value = .8;
+        gain.gain.value = 0;
+        oscillator.connect(filter);
+        filter.connect(gain);
+        gain.connect(effectsBus);
+        oscillator.start();
+        wheelVoices.push({ oscillator, filter, gain, lastRpm: -1, wasActive: false });
+      });
+
+      effectsBus.gain.setTargetAtTime(effectsMuted ? 0 : .52, audioContext.currentTime, .08);
+      return true;
+    }
+
+    function scheduleMusicStep() {
+      if (!audioContext || musicMuted || audioContext.state === "closed") return;
+      const now = audioContext.currentTime;
+      musicLead.frequency.setTargetAtTime(leadNotes[musicStep % leadNotes.length], now, .045);
+      musicBass.frequency.setTargetAtTime(bassNotes[Math.floor(musicStep / 4) % bassNotes.length], now, .12);
+      musicFilter.frequency.setTargetAtTime(520 + (musicStep % 4) * 100, now, .18);
+      musicLeadGain.gain.cancelScheduledValues(now);
+      musicLeadGain.gain.setValueAtTime(.0001, now);
+      musicLeadGain.gain.linearRampToValueAtTime(.06, now + .035);
+      musicLeadGain.gain.exponentialRampToValueAtTime(.006, now + .43);
+      musicStep += 1;
+    }
+
+    function startMusic() {
+      if (musicMuted || musicStepTimer !== null) return;
+      const now = audioContext.currentTime;
+      musicBus.gain.setTargetAtTime(.2, now, .5);
+      scheduleMusicStep();
+      musicStepTimer = window.setInterval(scheduleMusicStep, 520);
+    }
+
+    function stopMusic() {
+      if (musicStepTimer !== null) {
+        window.clearInterval(musicStepTimer);
+        musicStepTimer = null;
+      }
+      if (audioContext && musicBus) musicBus.gain.setTargetAtTime(0, audioContext.currentTime, .12);
+    }
+
+    function start() {
+      if (musicMuted && effectsMuted) return;
+      if (!ensureAudioGraph()) return;
+      if (audioContext.state === "suspended") {
+        const resumeRequest = audioContext.resume();
+        if (resumeRequest && typeof resumeRequest.catch === "function") {
+          resumeRequest.catch((error) => reportAudioError("Unable to resume Kinetic Tachometer audio.", error));
+        }
+      }
+      if (!musicMuted) startMusic();
+    }
+
+    function fadeEffect(name) {
+      const voice = effectVoices.get(name);
+      if (!voice) return;
+      effectVoices.delete(name);
+      const now = audioContext.currentTime;
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setTargetAtTime(.0001, now, .018);
+    }
+
+    function stopEffects() {
+      [...effectVoices.keys()].forEach(fadeEffect);
+    }
+
+    function play(name) {
+      if (effectsMuted || !effects[name] || !ensureAudioGraph()) return;
+      const preset = effects[name];
+      fadeEffect(name);
+      if (effectVoices.size >= 4) fadeEffect(effectVoices.keys().next().value);
+
+      const now = audioContext.currentTime;
+      const gain = audioContext.createGain();
+      gain.gain.setValueAtTime(.0001, now);
+      gain.gain.linearRampToValueAtTime(preset.volume, now + .025);
+      gain.gain.exponentialRampToValueAtTime(.0001, now + preset.duration);
+      gain.connect(effectsBus);
+      const voice = { gain };
+      effectVoices.set(name, voice);
+      preset.notes.forEach((frequency, index) => {
+        const oscillator = audioContext.createOscillator();
+        oscillator.type = preset.type;
+        oscillator.frequency.setValueAtTime(frequency, now);
+        oscillator.frequency.linearRampToValueAtTime(preset.ends[index], now + preset.duration);
+        oscillator.connect(gain);
+        oscillator.onended = () => {
+          if (effectVoices.get(name) === voice) effectVoices.delete(name);
+        };
+        oscillator.start(now);
+        oscillator.stop(now + preset.duration + .02);
+      });
+    }
+
+    function setMusicMuted(muted) {
+      musicMuted = muted;
+      localStorage.setItem("kineticMuteMusic", String(muted));
+      if (muted) {
+        stopMusic();
+      } else {
+        start();
+      }
+    }
+
+    function setEffectsMuted(muted) {
+      effectsMuted = muted;
+      localStorage.setItem("kineticMuteEffects", String(muted));
+      if (muted) {
+        stopEffects();
+        if (audioContext && effectsBus) effectsBus.gain.setTargetAtTime(0, audioContext.currentTime, .04);
+      } else {
+        start();
+        if (audioContext && effectsBus) effectsBus.gain.setTargetAtTime(.52, audioContext.currentTime, .08);
+      }
+    }
+
+    function updateFlywheels(brassRpm, patinaRpm, isActive) {
+      if (!audioContext) return;
+      const rpms = [brassRpm, patinaRpm];
+      const now = audioContext.currentTime;
+      wheelVoices.forEach((voice, index) => {
+        const rpm = isActive ? rpms[index] : 0;
+        if (voice.wasActive === isActive && Math.abs(voice.lastRpm - rpm) < .75) return;
+        voice.oscillator.frequency.setTargetAtTime(85 + rpm * (index ? 3.8 : 3.2), now, .12);
+        voice.filter.frequency.setTargetAtTime(190 + rpm * 7, now, .16);
+        voice.gain.gain.setTargetAtTime(isActive && rpm > 1 ? .003 + Math.min(rpm, 70) * .00024 : 0, now, .18);
+        voice.lastRpm = rpm;
+        voice.wasActive = isActive;
+      });
+    }
+
+    return { start, play, stopEffects, setMusicMuted, setEffectsMuted, updateFlywheels };
+  }
+
+  const audioSystem = createAudioSystem();
 
   function showMenuInfo(section) {
     if (section === "levels") {
@@ -196,6 +430,8 @@
     if (section === "settings") {
       const accent = localStorage.getItem("kineticAccent") || "brass";
       const reduceMotion = localStorage.getItem("kineticReduceMotion") === "true";
+      const muteMusic = localStorage.getItem("kineticMuteMusic") === "true";
+      const muteEffects = localStorage.getItem("kineticMuteEffects") === "true";
       menuInfo.innerHTML = `
         <p class="info-kicker">PERSONALIZE THE WORKSHOP</p>
         <p class="info-title">Workshop settings.</p>
@@ -204,6 +440,8 @@
           <button class="swatch${accent === "teal" ? " selected" : ""}" type="button" data-accent="teal" aria-label="Aether teal accent" aria-pressed="${accent === "teal"}"></button>
           <button class="swatch${accent === "copper" ? " selected" : ""}" type="button" data-accent="copper" aria-label="Copper accent" aria-pressed="${accent === "copper"}"></button>
         </span></div>
+        <div class="setting-row"><span>Background music</span><label class="setting-toggle"><input type="checkbox" data-mute-music aria-label="Mute background music"${muteMusic ? " checked" : ""}> Mute</label></div>
+        <div class="setting-row"><span>Sound effects</span><label class="setting-toggle"><input type="checkbox" data-mute-effects aria-label="Mute sound effects"${muteEffects ? " checked" : ""}> Mute</label></div>
         <div class="setting-row"><span>Reduced motion</span><label class="setting-toggle"><input type="checkbox" data-reduce-motion${reduceMotion ? " checked" : ""}> Calm the moving gears</label></div>`;
       return;
     }
@@ -271,6 +509,7 @@
       : cycleLength - cyclePosition;
     if (nextPhase === windCyclePhase) return;
     windCyclePhase = nextPhase;
+    audioSystem.play(nextPhase === "gust" ? "gust" : "lull");
     showToast(level.finale
       ? nextPhase === "gust" ? "PRESSURE SURGE — RPM RISING" : "PRESSURE LULL — BRAKE OR TRIM"
       : nextPhase === "gust"
@@ -285,6 +524,7 @@
     actionsSinceGravityShift = 0;
     gravityDirectionIndex = (gravityDirectionIndex + 1) % GRAVITY_DIRECTIONS.length;
     gravityVector = GRAVITY_DIRECTIONS[gravityDirectionIndex];
+    audioSystem.play("gravity");
     return true;
   }
 
@@ -369,6 +609,11 @@
       gauge.element.classList.toggle("is-safe", inSafeRange);
       gauge.element.classList.toggle("is-redline", atRedline);
     });
+    audioSystem.updateFlywheels(brassFlywheelRpm, patinaFlywheelRpm, active);
+    const nearRedline = brassFlywheelRpm >= 60 || patinaFlywheelRpm >= 60;
+    if (nearRedline && !redlineSoundActive) audioSystem.play("warning");
+    if (nearRedline) redlineSoundActive = true;
+    else if (brassFlywheelRpm < 56 && patinaFlywheelRpm < 56) redlineSoundActive = false;
     redlineWarning.hidden = redlineDetails.length === 0;
     redlineWarning.textContent = redlineDetails.length
       ? `REDLINE LIMIT — ${redlineDetails.join(" / ")}`
@@ -545,6 +790,7 @@
   function setWindHeld(held) {
     if (!active || windHeld === held) return;
     windHeld = held;
+    if (held) audioSystem.play("acceleration");
     const gravityShifted = held && registerPlayerAction();
     updateReadouts();
     if (gravityShifted) showToast(`GRAVITY SHIFT — ${gravityVector.name} ${gravityVector.arrow}`);
@@ -595,6 +841,8 @@
     setBrakeHeld(false);
     clearHeldTrimInputs();
     active = false;
+    audioSystem.stopEffects();
+    audioSystem.updateFlywheels(0, 0, false);
     if (won) score += Math.round(Math.max(0, timeLeft) * 25);
     windControl.disabled = true;
     brakeControl.disabled = true;
@@ -620,6 +868,7 @@
     retryRunButton.textContent = `RETRY ${LEVELS[selectedLevel].label}`;
     runResult.hidden = false;
     updateReadouts();
+    audioSystem.play(won ? "win" : "lose");
     if (failureReason === "redline") {
       window.clearTimeout(toastTimeout);
       sceneToast.classList.remove("show");
@@ -630,6 +879,9 @@
   }
 
   function startRun(levelId = selectedLevel) {
+    audioSystem.start();
+    audioSystem.stopEffects();
+    audioSystem.updateFlywheels(0, 0, false);
     clearHeldTrimInputs();
     selectedLevel = LEVELS[levelId] ? levelId : "standard";
     currentRunLevel = selectedLevel;
@@ -659,6 +911,7 @@
     gravityDirectionIndex = 0;
     gravityVector = GRAVITY_DIRECTIONS[gravityDirectionIndex];
     actionsSinceGravityShift = 0;
+    redlineSoundActive = false;
     runResult.hidden = true;
     rotorAngle = 0;
     rotorSpeed = .12;
@@ -693,6 +946,8 @@
     active = false;
     windHeld = false;
     brakeHeld = false;
+    audioSystem.stopEffects();
+    audioSystem.updateFlywheels(0, 0, false);
     clearHeldTrimInputs();
     runResult.hidden = true;
     windControl.classList.remove("is-held");
@@ -1386,6 +1641,7 @@
 
   menuButtons.forEach((button) => {
     button.addEventListener("click", () => {
+      audioSystem.start();
       const action = button.dataset.menuAction;
       menuButtons.forEach((item) => item.classList.toggle("selected", item === button));
       if (action === "play") {
@@ -1425,6 +1681,8 @@
       document.body.classList.toggle("reduce-motion", event.target.checked);
       localStorage.setItem("kineticReduceMotion", String(event.target.checked));
     }
+    if (event.target.matches("[data-mute-music]")) audioSystem.setMusicMuted(event.target.checked);
+    if (event.target.matches("[data-mute-effects]")) audioSystem.setEffectsMuted(event.target.checked);
   });
 
   window.addEventListener("keydown", (event) => {

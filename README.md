@@ -12,7 +12,7 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - **Play** starts a wind-powered Canvas run with the selected level.
 - **Level Selection** offers Level 1 (guided 75-second workshop), Level 2 (45-second pressure finale), Standard (35 seconds), Endurance (45 seconds), and Time Attack (25 seconds).
 - **How to Play** shows the controls and objective.
-- **Settings** lets you change the instrument accent and reduce animation.
+- **Settings** lets you change the instrument accent, reduce animation, and mute background music or effects independently.
 - The in-run HUD shows the selected level, both RPM gauges, score, gravity direction, wind phase warnings, and live engine status. Gravity is fixed in modes without gravity shifts.
 
 ## Scoring
@@ -35,3 +35,7 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - Press **Space** (or click **Pulse the Core**) while aligned and with enough pressure for an energy burst.
 - Press **R** or the **↻** HUD button to instantly restart the current level. **R** also works from the result screen, and **Retry** restarts that same level; choosing a different level in the menu changes the next run.
 - Fill the aether core before your selected level's timer expires. Winning Level 1 opens **Next Level — Finale**. Level 2 ends with a finale victory or a clear redline/time-expiry failure screen; both offer **Retry** and **Main Menu**.
+
+## Audio
+
+The soundtrack and effects are synthesized locally with the Web Audio API; no external audio files or network requests are used. The score is a low, pulsing electronic-steampunk loop, with effects for flywheel rotation, acceleration, redline warnings, gravity shifts, gusts, lulls, victories, and failures. Use the independent **Mute** switches in Settings to silence music or effects.
