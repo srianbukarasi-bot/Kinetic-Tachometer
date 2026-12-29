@@ -322,6 +322,136 @@
     context.restore();
   }
 
+  function drawFlywheel(x, y, radius, rotation, accent, spokeCount, counterweight) {
+    drawGear(x, y, radius, 24, rotation, accent);
+    context.save();
+    context.translate(x, y);
+    context.rotate(rotation);
+
+    context.lineCap = "round";
+    for (let i = 0; i < spokeCount; i += 1) {
+      const angle = (i / spokeCount) * Math.PI * 2;
+      context.save();
+      context.rotate(angle);
+      context.strokeStyle = accent;
+      context.lineWidth = Math.max(2, radius * .055);
+      context.beginPath();
+      context.moveTo(0, -radius * .15);
+      context.lineTo(0, -radius * .77);
+      context.stroke();
+      context.strokeStyle = "#fff0ca73";
+      context.lineWidth = Math.max(1, radius * .012);
+      context.beginPath();
+      context.moveTo(-radius * .018, -radius * .22);
+      context.lineTo(-radius * .018, -radius * .69);
+      context.stroke();
+      context.restore();
+    }
+
+    context.beginPath();
+    context.arc(0, 0, radius * .84, 0, Math.PI * 2);
+    context.strokeStyle = `${accent}cc`;
+    context.lineWidth = Math.max(1.5, radius * .035);
+    context.stroke();
+
+    context.beginPath();
+    context.arc(radius * .69, 0, radius * .075, 0, Math.PI * 2);
+    context.fillStyle = counterweight;
+    context.strokeStyle = "#f4ddb0";
+    context.lineWidth = 1.5;
+    context.fill();
+    context.stroke();
+
+    const hub = context.createRadialGradient(-radius * .04, -radius * .06, 1, 0, 0, radius * .2);
+    hub.addColorStop(0, "#e5d5ad");
+    hub.addColorStop(.38, accent);
+    hub.addColorStop(1, "#29251d");
+    context.beginPath();
+    context.arc(0, 0, radius * .2, 0, Math.PI * 2);
+    context.fillStyle = hub;
+    context.strokeStyle = "#e7c77f";
+    context.lineWidth = 2;
+    context.fill();
+    context.stroke();
+    context.beginPath();
+    context.arc(0, 0, radius * .055, 0, Math.PI * 2);
+    context.fillStyle = "#151817";
+    context.fill();
+    context.restore();
+  }
+
+  function drawFlywheelCoupling(cx, cy, radius, motion) {
+    const wheelRadius = radius * .29;
+    const offset = radius * .31;
+    const wheelY = cy + radius * .47;
+    const leftX = cx - offset;
+    const rightX = cx + offset;
+    const shaftStart = leftX - wheelRadius * 1.42;
+    const shaftEnd = rightX + wheelRadius * 1.42;
+    const brass = "#d6ac67";
+    const patina = "#78b5a2";
+
+    context.save();
+    context.strokeStyle = "#15191a";
+    context.lineWidth = Math.max(7, radius * .072);
+    context.beginPath();
+    context.moveTo(shaftStart, wheelY);
+    context.lineTo(shaftEnd, wheelY);
+    context.stroke();
+    context.strokeStyle = "#dec17d";
+    context.lineWidth = Math.max(1, radius * .012);
+    context.beginPath();
+    context.moveTo(shaftStart, wheelY - radius * .018);
+    context.lineTo(shaftEnd, wheelY - radius * .018);
+    context.stroke();
+
+    const beltPath = () => {
+      context.beginPath();
+      context.moveTo(leftX, wheelY - wheelRadius);
+      context.lineTo(rightX, wheelY - wheelRadius);
+      context.arc(rightX, wheelY, wheelRadius, -Math.PI / 2, Math.PI / 2);
+      context.lineTo(leftX, wheelY + wheelRadius);
+      context.arc(leftX, wheelY, wheelRadius, Math.PI / 2, Math.PI * 1.5);
+      context.closePath();
+    };
+    beltPath();
+    context.strokeStyle = "#171b19";
+    context.lineWidth = Math.max(5, radius * .045);
+    context.stroke();
+    beltPath();
+    context.strokeStyle = "#bf965655";
+    context.lineWidth = Math.max(1, radius * .009);
+    context.setLineDash([radius * .035, radius * .025]);
+    context.stroke();
+    context.setLineDash([]);
+
+    for (const x of [shaftStart + radius * .035, shaftEnd - radius * .035]) {
+      context.fillStyle = "#25241e";
+      context.strokeStyle = brass;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.roundRect(x - radius * .055, wheelY - radius * .105, radius * .11, radius * .21, radius * .025);
+      context.fill();
+      context.stroke();
+      context.beginPath();
+      context.arc(x, wheelY, radius * .025, 0, Math.PI * 2);
+      context.fillStyle = "#e8d095";
+      context.fill();
+    }
+    context.restore();
+
+    const rotation = motion * 1.7;
+    drawFlywheel(leftX, wheelY, wheelRadius, rotation, brass, 7, "#f2dc9b");
+    drawFlywheel(rightX, wheelY, wheelRadius, rotation, patina, 9, "#a8e1c5");
+
+    context.save();
+    context.fillStyle = "#c5ad7c";
+    context.font = `${Math.max(7, radius * .038)}px "DM Mono", Consolas, monospace`;
+    context.textAlign = "center";
+    context.fillText("TWIN FLYWHEEL  /  LINK SHAFT", cx, wheelY + wheelRadius * 1.43);
+    context.restore();
+  }
+
   function drawMachine(now, reducedMotion, accent) {
     const scale = Math.min(width * .255, height * .255);
     const radius = Math.max(72, scale);
@@ -371,6 +501,8 @@
       context.stroke();
     }
     context.restore();
+
+    drawFlywheelCoupling(cx, cy, radius, motion);
 
     context.save();
     context.translate(cx, rotorY);

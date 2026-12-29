@@ -1,6 +1,7 @@
 # Kinetic Tachometer
 
 A lightweight browser game built with plain HTML, CSS, JavaScript, and Canvas.
+The kinetic sculpture features a pair of synchronized, linked flywheels.
 
 ## Run
 
