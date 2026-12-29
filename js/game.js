@@ -175,7 +175,7 @@
           <li><b>02</b><span>Hold <strong>W</strong> / <strong>↑</strong> or <strong>Catch Wind</strong> to accelerate. Hold <strong>S</strong> / <strong>↓</strong> or <strong>Brake Shaft</strong> to reduce speed.</span></li>
           <li><b>03</b><span>Align both gauges: each must stay in the <strong>30–60 RPM</strong> safe band. Trim with <strong>− / +</strong> (A/D brass, J/L patina).</span></li>
           <li><b>04</b><span>Above <strong>70 RPM</strong> is redline and ends the run. Charge the core to 100 before time runs out; pulse with <strong>Space</strong>.</span></li>
-          <li><b>05</b><span>In Level 1, every fifth player action rotates gravity <strong>90° clockwise</strong>. The counterweights then load or assist the shaft as they turn, and the aether drift follows gravity. Holding a control counts once.</span></li>
+          <li><b>05</b><span>In Levels 1 and 2, every fifth player action rotates gravity <strong>90° clockwise</strong>. The counterweights then load or assist the shaft as they turn, and the aether drift follows gravity. Holding a control counts once.</span></li>
           <li><b>06</b><span><strong>Level 2</strong> starts under pressure. A moving amber gust boosts the wheel it crosses; the orange stall front briefly drains momentum. Watch its path and the phase warning, then brake or trim as needed.</span></li>
         </ol>`;
       return;
@@ -211,7 +211,7 @@
     if (LEVELS[selectedLevel].finale) {
       consoleKicker.textContent = "LEVEL 2 / HIGH-PRESSURE FINALE";
       consoleHeading.textContent = "Ride the pressure waves.";
-      consoleInstruction.textContent = "Follow the moving band left to right: amber gusts boost a wheel; orange stall zones briefly drain momentum. Keep both wheels in the 30–60 RPM band, pulse with pressure, and stay below 70 RPM.";
+      consoleInstruction.textContent = "Follow the moving gust and stall fronts; gravity shifts every fifth action and changes counterweight torque. Keep both coupled wheels in the 30–60 RPM band, pulse with pressure, and stay below 70 RPM.";
       return;
     }
     consoleKicker.textContent = "OPERATOR CONTROLS";
@@ -266,7 +266,7 @@
   }
 
   function registerPlayerAction() {
-    if (!LEVELS[selectedLevel].tutorial) return false;
+    if (!LEVELS[selectedLevel].tutorial && !LEVELS[selectedLevel].finale) return false;
     actionsSinceGravityShift += 1;
     if (actionsSinceGravityShift < ACTIONS_PER_GRAVITY_SHIFT) return false;
     actionsSinceGravityShift = 0;
@@ -326,7 +326,7 @@
     windPhaseHint.classList.toggle("is-gust", hasWindCycle && windCyclePhase === "gust" && windPhaseRemaining > (isFinale ? 1.5 : 2));
     windPhaseHint.classList.toggle("is-warning", hasWindCycle && windCyclePhase === "gust" && windPhaseRemaining <= (isFinale ? 1.5 : 2));
     windPhaseHint.classList.toggle("is-lull", hasWindCycle && windCyclePhase === "lull");
-    gravityIndicator.hidden = !isTutorial;
+    gravityIndicator.hidden = !isTutorial && !isFinale;
     gravityDirection.textContent = `${gravityVector.name} ${gravityVector.arrow}`;
     gravityActionCount.textContent = `${actionsSinceGravityShift} / ${ACTIONS_PER_GRAVITY_SHIFT} · NEXT 90° CW`;
     windControl.classList.toggle("is-held", windHeld);
@@ -781,7 +781,7 @@
 
     particles.forEach((particle) => {
       if (!reducedMotion) {
-        const gravityActive = LEVELS[selectedLevel].tutorial;
+        const gravityActive = LEVELS[selectedLevel].tutorial || LEVELS[selectedLevel].finale;
         if (gravityActive) {
           particle.gravityX = (particle.gravityX + gravityVector.x * GRAVITY_PARTICLE_ACCELERATION) * .985;
           particle.gravityY = (particle.gravityY + gravityVector.y * GRAVITY_PARTICLE_ACCELERATION) * .985;
@@ -1161,7 +1161,8 @@
     const shaftDrag = .22 + rotorSpeed * .12 + lullDrag;
     const flywheelLoad = (brassFlywheelRpm + patinaFlywheelRpm) * SHAFT_FLYWHEEL_LOAD;
     const brakeDeceleration = brakeHeld ? 5.5 : 0;
-    const gravityTorque = isTutorial
+    const gravityActive = isTutorial || isFinale;
+    const gravityTorque = gravityActive
       ? GRAVITY_TORQUE_ACCELERATION * (getGravityTorque(brassFlywheelAngle) + getGravityTorque(patinaFlywheelAngle))
       : 0;
     rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - flywheelLoad - brakeDeceleration + gravityTorque) * delta));
