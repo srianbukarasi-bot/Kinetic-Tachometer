@@ -36,6 +36,7 @@
   const timerReadout = document.querySelector("#scene-timer");
   const objectiveCopy = document.querySelector("#objective-copy");
   const sceneToast = document.querySelector("#scene-toast");
+  const redlineWarning = document.querySelector("#redline-warning");
   const sceneLevel = document.querySelector("#scene-level");
   const rpmGauges = [
     {
@@ -106,7 +107,7 @@
         <ol class="howto-list">
           <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch wind; use <strong>S</strong> or <strong>↓</strong> to brake.</span></li>
           <li><b>02</b><span>Trim either dial with <strong>− / +</strong> (A/D brass, J/L patina); the shared shaft transfers torque to its partner.</span></li>
-          <li><b>03</b><span>Hold both tachometers in green to charge, then tap <strong>Space</strong> to pulse.</span></li>
+          <li><b>03</b><span>Keep below <strong>70 RPM</strong>; redline ends the run. Hold both in green to charge, then tap <strong>Space</strong>.</span></li>
         </ol>`;
       return;
     }
@@ -148,6 +149,7 @@
     brakeControl.classList.toggle("is-held", brakeHeld);
     pulseControl.classList.toggle("is-charged", pressure >= 30 && active);
     let safeCount = 0;
+    const redlineDetails = [];
     rpmGauges.forEach((gauge) => {
       const rpm = gauge.side === "brass" ? brassFlywheelRpm : patinaFlywheelRpm;
       const trim = gauge.side === "brass" ? brassFlywheelTrim : patinaFlywheelTrim;
@@ -157,6 +159,7 @@
       const atRedline = rpm >= RPM_REDLINE;
       const state = atRedline ? "REDLINE" : inSafeRange ? "SAFE" : rpm > RPM_SAFE_MAX ? "HIGH" : "LOW";
       if (inSafeRange) safeCount += 1;
+      if (atRedline) redlineDetails.push(`${gauge.side.toUpperCase()} ${Math.ceil(rpm)} RPM`);
       gauge.value.textContent = String(Math.round(rpm));
       gauge.state.textContent = state;
       gauge.trimValue.textContent = `${trim >= 0 ? "+" : ""}${trim}`;
@@ -165,6 +168,10 @@
       gauge.element.classList.toggle("is-safe", inSafeRange);
       gauge.element.classList.toggle("is-redline", atRedline);
     });
+    redlineWarning.hidden = redlineDetails.length === 0;
+    redlineWarning.textContent = redlineDetails.length
+      ? `REDLINE LIMIT — ${redlineDetails.join(" / ")}`
+      : "";
     alignmentStatus.textContent = safeCount === 2 ? "ALIGNMENT LOCKED" : `${safeCount} / 2 IN SAFE`;
     alignmentReadout.classList.toggle("is-aligned", safeCount === 2);
     alignmentPips.forEach((pip, index) => pip.classList.toggle("is-safe", index < safeCount));
@@ -227,6 +234,18 @@
     });
   }
 
+  function getOverRedlineDetails() {
+    return rpmGauges
+      .filter((gauge) => {
+        const rpm = gauge.side === "brass" ? brassFlywheelRpm : patinaFlywheelRpm;
+        return rpm > RPM_REDLINE;
+      })
+      .map((gauge) => {
+        const rpm = gauge.side === "brass" ? brassFlywheelRpm : patinaFlywheelRpm;
+        return `${gauge.side.toUpperCase()} ${Math.ceil(rpm)} RPM`;
+      });
+  }
+
   function setWindHeld(held) {
     if (!active || windHeld === held) return;
     windHeld = held;
@@ -268,7 +287,7 @@
     if (charge >= 100) finishRun(true);
   }
 
-  function finishRun(won) {
+  function finishRun(won, failureReason = "nightfall") {
     setWindHeld(false);
     setBrakeHeld(false);
     active = false;
@@ -278,8 +297,15 @@
     updateReadouts();
     objectiveCopy.textContent = won
       ? "The aether heart is awake. The sculpture sings."
-      : "Nightfall. Return to the garage and try again.";
-    showToast(won ? "ENGINE AWAKENED" : "THE WIND HAS GONE");
+      : failureReason === "redline"
+        ? `${getOverRedlineDetails().join(" / ")} exceeded the 70 RPM redline. Run ended.`
+        : "Nightfall. Return to the garage and try again.";
+    if (failureReason === "redline") {
+      window.clearTimeout(toastTimeout);
+      sceneToast.classList.remove("show");
+    } else {
+      showToast(won ? "ENGINE AWAKENED" : "THE WIND HAS GONE");
+    }
   }
 
   function startRun() {
@@ -791,6 +817,11 @@
     updateReadouts();
     drawScene(timestamp);
 
+    if (brassFlywheelRpm > RPM_REDLINE || patinaFlywheelRpm > RPM_REDLINE) {
+      finishRun(false, "redline");
+      drawScene(timestamp);
+      return;
+    }
     if (charge >= 100) {
       charge = 100;
       updateReadouts();

@@ -21,5 +21,6 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - Use **− / +** below each RPM gauge to trim its wheel by 5 RPM (**A/D** for brass, **J/L** for patina).
 - Trimming one wheel transfers torque through the shared shaft, nudging the other wheel and loading the common drive.
 - Keep both wheels in the **30–60 RPM** safe band while catching wind to charge the core.
+- Exceeding **70 RPM** on either wheel immediately ends the run; the red gauge and warning identify the overspeed.
 - Press **Space** (or click **Pulse the Core**) while aligned and with enough pressure for an energy burst.
 - Fill the aether core before your selected level's timer expires.

@@ -502,6 +502,9 @@ h2 { font-size: 32px; line-height: 1.04; font-weight: 500; }
 .scene-footer { position: absolute; right: 24px; bottom: 13px; left: 24px; display: flex; justify-content: space-between; margin: 0; color: #807664; font: 7px var(--mono); letter-spacing: .1em; pointer-events: none; }
 .scene-toast { position: absolute; top: 76px; left: 50%; padding: 9px 15px; border: 1px solid #d2aa62; color: #f1d395; background: #171711e8; font: 9px var(--mono); letter-spacing: .09em; opacity: 0; transform: translate(-50%, -8px); transition: opacity .16s, transform .16s; pointer-events: none; }
 .scene-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.redline-warning { position: absolute; z-index: 3; top: 76px; left: 50%; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 9px 13px; border: 1px solid #ff755e; color: #ffe2dc; background: #321812ed; box-shadow: 0 0 18px #ff755e66; font: 9px var(--mono); letter-spacing: .07em; text-align: center; transform: translateX(-50%); pointer-events: none; }
+.redline-warning[hidden] { display: none; }
+.redline-warning::before { content: "!"; width: 15px; height: 15px; display: grid; flex: 0 0 15px; place-items: center; border: 1px solid #ff755e; border-radius: 50%; color: #ff9a89; font-weight: 700; }
 .flywheel-gauges { position: absolute; inset: 0; pointer-events: none; }
 .rpm-gauge {
   position: absolute;
@@ -618,6 +621,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .scene-top-status { gap: 5px; font-size: 6px; letter-spacing: .04em; }
   .scene-top-status i { width: 5px; height: 5px; }
   .scene-menu-button { padding: 7px 8px; font-size: 7px; white-space: nowrap; }
+  .redline-warning { top: 59px; gap: 6px; padding: 7px 9px; font-size: 7px; letter-spacing: .04em; }
   .scene-title { top: 79px; left: 15px; }
   .scene-title > p { max-width: 155px; margin-bottom: 8px; font-size: 6px; letter-spacing: .1em; }
   .scene-title h1 { font-size: 29px; }
