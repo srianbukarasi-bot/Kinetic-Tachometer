@@ -498,9 +498,13 @@
     pulseControl.disabled = true;
     updateReadouts();
     objectiveCopy.textContent = won
-      ? "The aether heart is awake. The sculpture sings."
+      ? LEVELS[selectedLevel].finale
+        ? "The pressure finale is mastered. The aether heart is fully charged."
+        : "The aether heart is awake. The sculpture sings."
       : failureReason === "redline"
         ? `${getOverRedlineDetails().join(" / ")} exceeded the 70 RPM redline. Run ended.`
+        : LEVELS[selectedLevel].finale
+          ? "The finale clock expired before the core was fully charged."
         : "Nightfall. Return to the garage and try again.";
     runResult.classList.toggle("is-victory", won);
     runResultTitle.textContent = won
