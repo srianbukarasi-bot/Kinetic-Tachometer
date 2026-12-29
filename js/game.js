@@ -66,6 +66,7 @@
   const menuInfo = document.querySelector("#menu-info");
   const menuButtons = [...document.querySelectorAll(".menu-button")];
   const backMenuButton = document.querySelector("#back-menu");
+  const restartRunButton = document.querySelector("#restart-run");
   const windControl = document.querySelector("#wind-control");
   const brakeControl = document.querySelector("#brake-control");
   const pulseControl = document.querySelector("#pulse-control");
@@ -129,6 +130,7 @@
 
   let selectedLevel = localStorage.getItem("kineticLevel") || "standard";
   if (!LEVELS[selectedLevel]) selectedLevel = "standard";
+  let currentRunLevel = selectedLevel;
   let active = false;
   let windHeld = false;
   let brakeHeld = false;
@@ -597,6 +599,7 @@
     windControl.disabled = true;
     brakeControl.disabled = true;
     pulseControl.disabled = true;
+    restartRunButton.disabled = true;
     updateReadouts();
     objectiveCopy.textContent = won
       ? LEVELS[selectedLevel].finale
@@ -626,9 +629,10 @@
     (nextLevelButton.hidden ? retryRunButton : nextLevelButton).focus({ preventScroll: true });
   }
 
-  function startRun() {
+  function startRun(levelId = selectedLevel) {
     clearHeldTrimInputs();
-    selectedLevel = LEVELS[selectedLevel] ? selectedLevel : "standard";
+    selectedLevel = LEVELS[levelId] ? levelId : "standard";
+    currentRunLevel = selectedLevel;
     active = true;
     windHeld = false;
     brakeHeld = false;
@@ -672,11 +676,17 @@
     windControl.disabled = false;
     brakeControl.disabled = false;
     pulseControl.disabled = Boolean(LEVELS[selectedLevel].tutorial);
+    restartRunButton.disabled = false;
     updateTutorialGuide();
     resizeCanvas();
     updateReadouts();
     canvas.focus({ preventScroll: true });
     requestAnimationFrame(gameLoop);
+  }
+
+  function restartCurrentLevel() {
+    if (gameView.hidden || !LEVELS[currentRunLevel]) return;
+    startRun(currentRunLevel);
   }
 
   function returnToMenu() {
@@ -693,6 +703,7 @@
     windControl.disabled = false;
     brakeControl.disabled = false;
     pulseControl.disabled = false;
+    restartRunButton.disabled = true;
     showMenuInfo("home");
     updateTutorialGuide();
     menuButtons.forEach((button) => button.classList.toggle("selected", button.dataset.menuAction === "play"));
@@ -1334,7 +1345,8 @@
   brakeControl.addEventListener("lostpointercapture", () => setBrakeHeld(false));
   pulseControl.addEventListener("click", pulseCore);
   nextLevelButton.addEventListener("click", startNextLevel);
-  retryRunButton.addEventListener("click", startRun);
+  retryRunButton.addEventListener("click", restartCurrentLevel);
+  restartRunButton.addEventListener("click", restartCurrentLevel);
   resultGarageButton.addEventListener("click", returnToMenu);
   rpmGauges.forEach((gauge) => {
     gauge.trimButtons.forEach((button) => {
@@ -1390,12 +1402,19 @@
       selectedLevel = levelButton.dataset.level;
       localStorage.setItem("kineticLevel", selectedLevel);
       showMenuInfo("levels");
+      const selectedLevelButton = [...menuInfo.querySelectorAll("[data-level]")]
+        .find((button) => button.dataset.level === selectedLevel);
+      if (selectedLevelButton) selectedLevelButton.focus({ preventScroll: true });
       return;
     }
     const accentButton = event.target.closest("[data-accent]");
     if (accentButton) {
-      setAccent(accentButton.dataset.accent);
+      const accent = accentButton.dataset.accent;
+      setAccent(accent);
       showMenuInfo("settings");
+      const selectedAccentButton = [...menuInfo.querySelectorAll("[data-accent]")]
+        .find((button) => button.dataset.accent === accent);
+      if (selectedAccentButton) selectedAccentButton.focus({ preventScroll: true });
       return;
     }
     if (event.target.closest("[data-menu-play]")) startRun();
@@ -1409,8 +1428,13 @@
   });
 
   window.addEventListener("keydown", (event) => {
-    if (!active) return;
     const key = event.key.toLowerCase();
+    if (key === "r" && !event.repeat && !gameView.hidden) {
+      event.preventDefault();
+      restartCurrentLevel();
+      return;
+    }
+    if (!active) return;
     const trimKey = {
       a: ["brass", -RPM_TRIM_STEP],
       d: ["brass", RPM_TRIM_STEP],

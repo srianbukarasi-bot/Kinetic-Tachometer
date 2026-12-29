@@ -364,6 +364,9 @@ h2 { font-size: 32px; line-height: 1.04; font-weight: 500; }
 .game-topbar .brand-mark { color: #151a11; background: var(--green); }
 .back-menu { padding: 8px 11px; border: 1px solid #594532; border-radius: 4px; color: #c5b79e; background: #191714; font: 9px var(--mono); letter-spacing: .08em; cursor: pointer; }
 .back-menu:hover { border-color: var(--brass); color: var(--brass); }
+.scene-menu-actions { display: flex; align-items: center; gap: 7px; }
+.restart-run-button { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; color: var(--brass); font: 18px/1 var(--mono); }
+.restart-run-button:disabled { opacity: .45; cursor: default; }
 .game-view {
   position: fixed;
   z-index: 5;
@@ -653,6 +656,8 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .scene-brand-mark { width: 23px; height: 23px; font-size: 13px; }
   .scene-top-status { gap: 5px; font-size: 6px; letter-spacing: .04em; }
   .scene-top-status i { width: 5px; height: 5px; }
+  .scene-menu-actions { gap: 5px; }
+  .restart-run-button { width: 29px; height: 29px; }
   .scene-menu-button { padding: 7px 8px; font-size: 7px; white-space: nowrap; }
   .redline-warning { top: 59px; gap: 6px; padding: 7px 9px; font-size: 7px; letter-spacing: .04em; }
   .run-result { padding: 16px; }

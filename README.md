@@ -33,4 +33,5 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - Align both tachometers with each wheel in the **30–60 RPM** safe band while catching wind to charge the core.
 - Exceeding **70 RPM** on either wheel immediately ends the run; the red gauge and warning identify the overspeed.
 - Press **Space** (or click **Pulse the Core**) while aligned and with enough pressure for an energy burst.
+- Press **R** or the **↻** HUD button to instantly restart the current level. **R** also works from the result screen, and **Retry** restarts that same level; choosing a different level in the menu changes the next run.
 - Fill the aether core before your selected level's timer expires. Winning Level 1 opens **Next Level — Finale**. Level 2 ends with a finale victory or a clear redline/time-expiry failure screen; both offer **Retry** and **Main Menu**.
