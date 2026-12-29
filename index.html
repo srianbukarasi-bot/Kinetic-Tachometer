@@ -105,6 +105,11 @@
               </svg>
               <div class="rpm-value-row"><strong id="brass-rpm-value">0</strong><span>RPM</span></div>
               <div class="rpm-limits"><span>SAFE <b>30–60</b></span><span class="redline-limit">REDLINE <b>70</b></span></div>
+              <div class="rpm-trim-controls" aria-label="Brass flywheel RPM trim">
+                <button type="button" data-wheel="brass" data-adjust="-1" aria-label="Reduce brass flywheel by five RPM">−</button>
+                <span>TRIM <b id="brass-trim-value">+0</b></span>
+                <button type="button" data-wheel="brass" data-adjust="1" aria-label="Increase brass flywheel by five RPM">+</button>
+              </div>
             </article>
 
             <article class="rpm-gauge patina-gauge" id="patina-rpm-gauge" aria-label="Patina flywheel RPM gauge">
@@ -119,6 +124,11 @@
               </svg>
               <div class="rpm-value-row"><strong id="patina-rpm-value">0</strong><span>RPM</span></div>
               <div class="rpm-limits"><span>SAFE <b>30–60</b></span><span class="redline-limit">REDLINE <b>70</b></span></div>
+              <div class="rpm-trim-controls" aria-label="Patina flywheel RPM trim">
+                <button type="button" data-wheel="patina" data-adjust="-1" aria-label="Reduce patina flywheel by five RPM">−</button>
+                <span>TRIM <b id="patina-trim-value">+0</b></span>
+                <button type="button" data-wheel="patina" data-adjust="1" aria-label="Increase patina flywheel by five RPM">+</button>
+              </div>
             </article>
           </section>
 
@@ -148,7 +158,8 @@
             <div class="console-copy">
               <p>OPERATOR CONTROLS</p>
               <strong>Shape the momentum.</strong>
-              <small>Wind drives the shaft; braking bleeds speed smoothly through the linked wheels.</small>
+              <small>Trim each wheel into its green band. Both must stay aligned to charge the core.</small>
+              <div class="alignment-readout"><span id="alignment-status">0 / 2 IN SAFE</span><span class="alignment-pips"><i></i><i></i></span></div>
             </div>
             <button class="scene-control wind-control" id="wind-control" type="button">
               <span class="control-glyph" aria-hidden="true">↗</span>

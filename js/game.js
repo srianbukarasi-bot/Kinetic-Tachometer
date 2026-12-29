@@ -10,6 +10,8 @@
   const RPM_SAFE_MIN = 30;
   const RPM_SAFE_MAX = 60;
   const RPM_REDLINE = 70;
+  const RPM_TRIM_STEP = 5;
+  const RPM_TRIM_LIMIT = 50;
   const canvas = document.querySelector("#wind-canvas");
   const context = canvas.getContext("2d");
   const mainMenu = document.querySelector("#main-menu");
@@ -20,6 +22,10 @@
   const windControl = document.querySelector("#wind-control");
   const brakeControl = document.querySelector("#brake-control");
   const pulseControl = document.querySelector("#pulse-control");
+  const flywheelGauges = document.querySelector(".flywheel-gauges");
+  const alignmentStatus = document.querySelector("#alignment-status");
+  const alignmentReadout = document.querySelector(".alignment-readout");
+  const alignmentPips = [...document.querySelectorAll(".alignment-pips i")];
   const windValue = document.querySelector("#wind-value");
   const windMeter = document.querySelector("#wind-meter");
   const chargeValue = document.querySelector("#charge-value");
@@ -33,6 +39,8 @@
       element: document.querySelector("#brass-rpm-gauge"),
       side: "brass",
       value: document.querySelector("#brass-rpm-value"),
+      trimValue: document.querySelector("#brass-trim-value"),
+      trimButtons: [...document.querySelectorAll("#brass-rpm-gauge .rpm-trim-controls button")],
       state: document.querySelector("#brass-rpm-state"),
       needle: document.querySelector("#brass-rpm-needle"),
       safeArc: document.querySelector("#brass-safe-arc"),
@@ -42,6 +50,8 @@
       element: document.querySelector("#patina-rpm-gauge"),
       side: "patina",
       value: document.querySelector("#patina-rpm-value"),
+      trimValue: document.querySelector("#patina-trim-value"),
+      trimButtons: [...document.querySelectorAll("#patina-rpm-gauge .rpm-trim-controls button")],
       state: document.querySelector("#patina-rpm-state"),
       needle: document.querySelector("#patina-rpm-needle"),
       safeArc: document.querySelector("#patina-safe-arc"),
@@ -62,6 +72,8 @@
   let patinaFlywheelRpm = 0;
   let brassFlywheelAngle = 0;
   let patinaFlywheelAngle = 0;
+  let brassFlywheelTrim = 0;
+  let patinaFlywheelTrim = 0;
   let timeLeft = LEVELS[selectedLevel].seconds;
   let rotorAngle = 0;
   let rotorSpeed = .12;
@@ -89,9 +101,9 @@
         <p class="info-kicker">FIELD MANUAL / QUICK START</p>
         <p class="info-title">Wake the sculpture.</p>
         <ol class="howto-list">
-          <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch wind and build shaft momentum.</span></li>
-          <li><b>02</b><span>Hold <strong>S</strong> or <strong>↓</strong> to brake and bleed off speed.</span></li>
-          <li><b>03</b><span>Tap <strong>Space</strong> to pulse extra energy into the core.</span></li>
+          <li><b>01</b><span>Hold <strong>W</strong> or <strong>↑</strong> to catch wind; use <strong>S</strong> or <strong>↓</strong> to brake.</span></li>
+          <li><b>02</b><span>Trim each dial with <strong>− / +</strong> (A/D brass, J/L patina). Keep both in the 30–60 RPM band.</span></li>
+          <li><b>03</b><span>Hold both tachometers in green to charge, then tap <strong>Space</strong> to pulse.</span></li>
         </ol>`;
       return;
     }
@@ -132,19 +144,52 @@
     windControl.classList.toggle("is-strong", pressure >= 75);
     brakeControl.classList.toggle("is-held", brakeHeld);
     pulseControl.classList.toggle("is-charged", pressure >= 30 && active);
+    let safeCount = 0;
     rpmGauges.forEach((gauge) => {
       const rpm = gauge.side === "brass" ? brassFlywheelRpm : patinaFlywheelRpm;
+      const trim = gauge.side === "brass" ? brassFlywheelTrim : patinaFlywheelTrim;
       const progress = Math.max(0, Math.min(1, rpm / RPM_REDLINE));
       const needleRotation = `${-90 + progress * 180}deg`;
       const inSafeRange = rpm >= RPM_SAFE_MIN && rpm <= RPM_SAFE_MAX;
       const atRedline = rpm >= RPM_REDLINE;
       const state = atRedline ? "REDLINE" : inSafeRange ? "SAFE" : rpm > RPM_SAFE_MAX ? "HIGH" : "LOW";
+      if (inSafeRange) safeCount += 1;
       gauge.value.textContent = String(Math.round(rpm));
       gauge.state.textContent = state;
+      gauge.trimValue.textContent = `${trim >= 0 ? "+" : ""}${trim}`;
+      gauge.trimButtons.forEach((button) => { button.disabled = !active; });
       gauge.needle.style.transform = `rotate(${needleRotation})`;
       gauge.element.classList.toggle("is-safe", inSafeRange);
       gauge.element.classList.toggle("is-redline", atRedline);
     });
+    alignmentStatus.textContent = safeCount === 2 ? "ALIGNMENT LOCKED" : `${safeCount} / 2 IN SAFE`;
+    alignmentReadout.classList.toggle("is-aligned", safeCount === 2);
+    alignmentPips.forEach((pip, index) => pip.classList.toggle("is-safe", index < safeCount));
+  }
+
+  function flywheelsAligned() {
+    return [brassFlywheelRpm, patinaFlywheelRpm].every((rpm) => rpm >= RPM_SAFE_MIN && rpm <= RPM_SAFE_MAX);
+  }
+
+  function updateFlywheelSpeeds() {
+    const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
+    const driveRpm = rotorSpeed * 60 / (Math.PI * 2) * motionScale;
+    brassFlywheelRpm = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.brass + brassFlywheelTrim);
+    patinaFlywheelRpm = Math.max(0, driveRpm * FLYWHEEL_DRIVE_RATIOS.patina + patinaFlywheelTrim);
+    brassFlywheelSpeed = brassFlywheelRpm * (Math.PI * 2) / 60;
+    patinaFlywheelSpeed = patinaFlywheelRpm * (Math.PI * 2) / 60;
+  }
+
+  function adjustFlywheel(side, delta) {
+    if (!active) return;
+    const currentTrim = side === "brass" ? brassFlywheelTrim : patinaFlywheelTrim;
+    const nextTrim = Math.max(-RPM_TRIM_LIMIT, Math.min(RPM_TRIM_LIMIT, currentTrim + delta));
+    if (side === "brass") brassFlywheelTrim = nextTrim;
+    else patinaFlywheelTrim = nextTrim;
+    updateFlywheelSpeeds();
+    updateReadouts();
+    const label = side === "brass" ? "BRASS" : "PATINA";
+    showToast(`${label} TRIM ${nextTrim >= 0 ? "+" : ""}${nextTrim} RPM`);
   }
 
   function gaugeArcPath(start, end) {
@@ -185,6 +230,11 @@
 
   function pulseCore() {
     if (!active) return;
+    if (!flywheelsAligned()) {
+      objectiveCopy.textContent = "Align both tachometers in the green safe band first.";
+      showToast("ALIGN BOTH TACHOMETERS");
+      return;
+    }
     if (pressure < 30) {
       objectiveCopy.textContent = "Build more wind pressure before pulsing.";
       showToast("MORE WIND REQUIRED");
@@ -207,6 +257,7 @@
     windControl.disabled = true;
     brakeControl.disabled = true;
     pulseControl.disabled = true;
+    updateReadouts();
     objectiveCopy.textContent = won
       ? "The aether heart is awake. The sculpture sings."
       : "Nightfall. Return to the garage and try again.";
@@ -226,9 +277,12 @@
     patinaFlywheelRpm = 0;
     brassFlywheelAngle = 0;
     patinaFlywheelAngle = 0;
+    brassFlywheelTrim = 0;
+    patinaFlywheelTrim = 0;
     timeLeft = LEVELS[selectedLevel].seconds;
     rotorAngle = 0;
     rotorSpeed = .12;
+    updateFlywheelSpeeds();
     burst = 0;
     lastFrame = 0;
     mainMenu.hidden = true;
@@ -252,6 +306,7 @@
     brakeControl.classList.remove("is-held");
     mainMenu.hidden = false;
     gameView.hidden = true;
+    updateReadouts();
     windControl.disabled = false;
     brakeControl.disabled = false;
     pulseControl.disabled = false;
@@ -699,7 +754,6 @@
 
     if (windHeld) {
       pressure = Math.min(100, pressure + delta * 39);
-      charge = Math.min(100, charge + delta * (1.8 + pressure * .052));
     } else {
       pressure = Math.max(0, pressure - delta * 8);
     }
@@ -708,13 +762,12 @@
     const brakeDeceleration = brakeHeld ? 5.5 : 0;
     rotorSpeed = Math.max(0, Math.min(4.3, rotorSpeed + (windAcceleration - shaftDrag - brakeDeceleration) * delta));
     rotorAngle += delta * rotorSpeed;
-    const motionScale = document.body.classList.contains("reduce-motion") ? .25 : 1;
-    brassFlywheelSpeed = rotorSpeed * FLYWHEEL_DRIVE_RATIOS.brass * motionScale;
-    patinaFlywheelSpeed = rotorSpeed * FLYWHEEL_DRIVE_RATIOS.patina * motionScale;
-    brassFlywheelRpm = brassFlywheelSpeed * 60 / (Math.PI * 2);
-    patinaFlywheelRpm = patinaFlywheelSpeed * 60 / (Math.PI * 2);
+    updateFlywheelSpeeds();
     brassFlywheelAngle += delta * brassFlywheelSpeed;
     patinaFlywheelAngle += delta * patinaFlywheelSpeed;
+    if (windHeld && flywheelsAligned()) {
+      charge = Math.min(100, charge + delta * (1.8 + pressure * .052));
+    }
     burst = Math.max(0, burst - delta * 1.45);
     updateReadouts();
     drawScene(timestamp);
@@ -755,6 +808,10 @@
   brakeControl.addEventListener("pointercancel", () => setBrakeHeld(false));
   brakeControl.addEventListener("lostpointercapture", () => setBrakeHeld(false));
   pulseControl.addEventListener("click", pulseCore);
+  flywheelGauges.addEventListener("click", (event) => {
+    const control = event.target.closest("[data-wheel]");
+    if (control) adjustFlywheel(control.dataset.wheel, Number(control.dataset.adjust) * RPM_TRIM_STEP);
+  });
   backMenuButton.addEventListener("click", returnToMenu);
 
   menuButtons.forEach((button) => {
@@ -795,6 +852,16 @@
 
   window.addEventListener("keydown", (event) => {
     if (!active) return;
+    const trimKey = {
+      a: ["brass", -RPM_TRIM_STEP],
+      d: ["brass", RPM_TRIM_STEP],
+      j: ["patina", -RPM_TRIM_STEP],
+      l: ["patina", RPM_TRIM_STEP]
+    }[event.key.toLowerCase()];
+    if (trimKey && !event.repeat) {
+      event.preventDefault();
+      adjustFlywheel(trimKey[0], trimKey[1]);
+    }
     if (event.key.toLowerCase() === "w" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!event.repeat) setWindHeld(true);

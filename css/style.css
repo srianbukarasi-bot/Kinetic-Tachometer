@@ -541,6 +541,18 @@ h2 { font-size: 32px; line-height: 1.04; font-weight: 500; }
 .rpm-limits { display: flex; justify-content: space-between; gap: 3px; margin-top: 7px; color: var(--steam); font: 7px var(--mono); letter-spacing: .015em; white-space: nowrap; }
 .rpm-limits b { font-weight: 500; }
 .rpm-limits .redline-limit { color: #ff8370; }
+.rpm-trim-controls { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 8px; pointer-events: auto; }
+.rpm-trim-controls button { width: 23px; height: 21px; display: grid; place-items: center; padding: 0; border: 1px solid #8e754e; border-radius: 3px; color: var(--brass); background: #201d17; font: 15px/1 var(--mono); cursor: pointer; transition: background .12s, border-color .12s, transform .12s; }
+.rpm-trim-controls button:disabled { opacity: .45; cursor: default; }
+.rpm-trim-controls button:hover { border-color: var(--brass); background: #3a3020; }
+.rpm-trim-controls button:active { transform: translateY(1px); }
+.rpm-trim-controls span { min-width: 62px; color: #a89b83; font: 6px var(--mono); letter-spacing: .05em; text-align: center; white-space: nowrap; }
+.rpm-trim-controls span b { color: #e6d3ad; font-size: 7px; font-weight: 500; }
+.alignment-readout { display: flex; align-items: center; gap: 7px; margin-top: 4px; color: #8e9b86; font: 7px var(--mono); letter-spacing: .055em; }
+.alignment-readout.is-aligned { color: var(--steam); }
+.alignment-pips { display: inline-flex; gap: 3px; }
+.alignment-pips i { width: 5px; height: 5px; border: 1px solid #697363; border-radius: 50%; background: #24261e; }
+.alignment-pips i.is-safe { border-color: var(--steam); background: var(--steam); box-shadow: 0 0 6px var(--steam); }
 body.accent-teal { --brass: #73b5a7; --copper: #47796e; }
 body.accent-teal .menu-topbar .brand-mark { color: #101816; }
 body.accent-teal .main-menu { border-color: #41685f; }
@@ -636,6 +648,11 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .rpm-value-row { margin-top: -5px; }
   .rpm-value-row strong { font-size: 14px; }
   .rpm-limits { margin-top: 4px; font-size: 6px; }
+  .rpm-trim-controls { gap: 5px; margin-top: 4px; }
+  .rpm-trim-controls button { width: 21px; height: 19px; font-size: 13px; }
+  .rpm-trim-controls span { min-width: 55px; font-size: 5px; }
+  .rpm-trim-controls span b { font-size: 6px; }
+  .alignment-readout { gap: 5px; margin-top: 3px; font-size: 6px; }
   .scene-objective { display: none; }
 }
 

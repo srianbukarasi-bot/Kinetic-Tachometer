@@ -16,7 +16,9 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 
 ## Controls
 
-- Hold **W** or **Up Arrow** (or hold **Catch the Wind**) to build wind pressure and core charge.
+- Hold **W** or **Up Arrow** (or hold **Catch the Wind**) to build wind pressure and shaft speed.
 - Hold **S** or **Down Arrow** (or hold **Brake Shaft**) to reduce shaft speed; momentum carries through a smooth coast.
-- Press **Space** (or click **Pulse the Core**) with enough pressure for an energy burst.
+- Use **− / +** below each RPM gauge to trim its wheel by 5 RPM (**A/D** for brass, **J/L** for patina).
+- Keep both wheels in the **30–60 RPM** safe band while catching wind to charge the core.
+- Press **Space** (or click **Pulse the Core**) while aligned and with enough pressure for an energy burst.
 - Fill the aether core before your selected level's timer expires.
